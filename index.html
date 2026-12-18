@@ -55,6 +55,25 @@
     <section id="signed-out" aria-labelledby="welcome-heading">
       <h2 id="welcome-heading">Sign in to view your record</h2>
       <p>Sign in through the SMART sandbox to view the patient information and recent results available for that record.</p>
+
+      <section aria-labelledby="addie-demo-heading">
+        <div class="panel">
+          <h2 id="addie-demo-heading">Addie Tremblay: HDL and LDL observations</h2>
+          <p>These six synthetic demonstration observations are retrieved directly from the SMART Health IT FHIR server. They are shown here as a preview and are separate from the patient record you access after signing in.</p>
+          <p id="addie-demo-status" class="status loading" role="status" aria-live="polite">Loading Addie's FHIR observations…</p>
+          <div class="table-wrap">
+            <table class="results-table" aria-describedby="addie-demo-status">
+              <thead>
+                <tr><th scope="col">Test</th><th scope="col">Value</th><th scope="col">Date</th></tr>
+              </thead>
+              <tbody id="addie-demo-observations">
+                <tr><td colspan="3">Retrieving observations from FHIR…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <ul class="signed-out-links">
         <li><a href="./launch.html">Sign in</a></li>
         <li><a href="./health.html">Health check</a></li>
@@ -109,6 +128,8 @@
     document.getElementById("loading").hidden = false;
     if (cameBackFromAuth) {
       document.getElementById("signed-out").hidden = true;
+    } else {
+      loadAddieDemoObservations();
     }
 
     // Waits for the authorized SMART client, reads the signed-in Patient, then requests that patient's observations.
@@ -129,6 +150,121 @@
           showAuthError(error);
         }
       });
+
+    // Loads the six synthetic Addie Tremblay HDL/LDL observations for the signed-out landing-page preview.
+    // It discovers the synthetic patient from the same SMART Health IT R4 sandbox configuration used by launch.html,
+    // then reads that patient's FHIR Observation resources without using or exposing an access token.
+    function loadAddieDemoObservations() {
+      var launchOptions = [
+        3, "", "", "AUTO",
+        0, 0, 0,
+        "", "", "", "", "", "", "",
+        0, 1, ""
+      ];
+      var encodedOptions = btoa(JSON.stringify(launchOptions))
+        .replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+      var fhirBase = "https://launch.smarthealthit.org/v/r4/sim/" + encodedOptions + "/fhir";
+      var status = document.getElementById("addie-demo-status");
+      var tbody = document.getElementById("addie-demo-observations");
+      var headers = { "Accept": "application/fhir+json" };
+
+      function getJson(url) {
+        return fetch(url, { method: "GET", headers: headers })
+          .then(function (response) {
+            if (!response.ok) throw new Error("FHIR server returned HTTP " + response.status + ".");
+            return response.json();
+          });
+      }
+
+      var patientSearch = fhirBase + "/Patient?given=Addie&family=Tremblay"
+        + "&birthdate=1992-03-30&_count=10";
+      getJson(patientSearch).then(function (bundle) {
+        var patients = ((bundle && bundle.entry) || []).map(function (entry) {
+          return entry.resource;
+        }).filter(function (patient) {
+          return patient && patient.resourceType === "Patient"
+            && patient.birthDate === "1992-03-30"
+            && patient.id && patientMatchesAddie(patient);
+        });
+        if (patients.length !== 1) {
+          throw new Error("Could not identify exactly one Addie Tremblay demo patient in the FHIR server.");
+        }
+
+        var patientId = patients[0].id;
+        var codes = [
+          { code: "2085-9", label: "HDL" },
+          { code: "13457-7", label: "LDL" }
+        ];
+        return Promise.all(codes.map(function (item) {
+          var token = "http://loinc.org|" + item.code;
+          var url = fhirBase + "/Observation?patient=" + encodeURIComponent(patientId)
+            + "&code=" + encodeURIComponent(token) + "&_sort=date&_count=100";
+          return getJson(url).then(function (observationsBundle) {
+            return ((observationsBundle && observationsBundle.entry) || []).map(function (entry) {
+              return entry.resource;
+            }).filter(function (resource) {
+              return resource && resource.resourceType === "Observation"
+                && hasCode(resource.code, item.code)
+                && resource.subject && resource.subject.reference === "Patient/" + patientId
+                && (resource.effectiveDateTime || resource.issued || "").slice(0, 4) === "2026";
+            }).map(function (resource) {
+              return { label: item.label, resource: resource };
+            });
+          });
+        }));
+      }).then(function (groups) {
+        var rows = groups.reduce(function (all, group) { return all.concat(group); }, []);
+        rows.sort(function (a, b) {
+          return observationTime(a.resource) - observationTime(b.resource)
+            || a.label.localeCompare(b.label);
+        });
+        if (rows.length !== 6) {
+          throw new Error("Expected six 2026 HDL/LDL observations, but FHIR returned " + rows.length + ".");
+        }
+
+        tbody.textContent = "";
+        rows.forEach(function (item) {
+          var row = document.createElement("tr");
+          var testCell = document.createElement("th");
+          var valueCell = document.createElement("td");
+          var dateCell = document.createElement("td");
+          testCell.scope = "row";
+          testCell.textContent = item.label;
+          valueCell.className = "result-value";
+          valueCell.textContent = quantityText(item.resource.valueQuantity);
+          dateCell.className = "result-date";
+          dateCell.textContent = formatDate(item.resource);
+          row.appendChild(testCell);
+          row.appendChild(valueCell);
+          row.appendChild(dateCell);
+          tbody.appendChild(row);
+        });
+        status.className = "status";
+        status.textContent = "Showing all six HDL and LDL observations retrieved from FHIR for Addie Tremblay.";
+      }).catch(function (error) {
+        tbody.textContent = "";
+        var row = document.createElement("tr");
+        var cell = document.createElement("td");
+        cell.colSpan = 3;
+        cell.textContent = "FHIR observations could not be loaded. " + (error.message || "Please try again later.");
+        row.appendChild(cell);
+        tbody.appendChild(row);
+        status.className = "status error";
+        status.textContent = "Unable to load Addie's FHIR observations.";
+      });
+    }
+
+    // Confirms the expected synthetic demo patient's name without displaying unrelated patient records.
+    function patientMatchesAddie(patient) {
+      var names = Array.isArray(patient.name) ? patient.name : [];
+      return names.some(function (name) {
+        var given = Array.isArray(name.given) ? name.given.join(" ").toLowerCase() : "";
+        var family = (name.family || "").toLowerCase();
+        var text = (name.text || "").toLowerCase();
+        return (given.indexOf("addie") !== -1 && family === "tremblay")
+          || (text.indexOf("addie") !== -1 && text.indexOf("tremblay") !== -1);
+      });
+    }
 
     // Requests the newest Observation for each requested LOINC code, limited to the authorized patient's id.
     // It reads Bundle.entry[].resource and shows the four selected results, an empty state, or a readable search error.
