@@ -125,7 +125,7 @@
         }
       });
 
-    // Requests only Observation resources for the authorized patient's id and the requested LOINC codes.
+    // Requests the newest Observation for each requested LOINC code, limited to the authorized patient's id.
     // It reads Bundle.entry[].resource and shows the four selected results, an empty state, or a readable search error.
     function loadObservations(client, patientId) {
       if (!patientId) {
@@ -135,18 +135,23 @@
       }
 
       var codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
-      var codeSearch = codes.map(function (code) { return "http://loinc.org|" + code; }).join(",");
-      var query = "Observation?patient=" + encodeURIComponent(patientId)
-        + "&code=" + encodeURIComponent(codeSearch)
-        + "&_count=100";
+      var requests = codes.map(function (code) {
+        var token = "http://loinc.org|" + code;
+        var query = "Observation?patient=" + encodeURIComponent(patientId)
+          + "&code=" + encodeURIComponent(token)
+          + "&_sort=-date&_count=1";
+        return client.request(query);
+      });
 
-      return client.request(query).then(function (bundle) {
-        var observations = ((bundle && bundle.entry) || [])
-          .map(function (entry) { return entry.resource; })
-          .filter(function (resource) {
-            return resource && resource.resourceType === "Observation";
+      return Promise.all(requests).then(function (bundles) {
+        var observations = [];
+        bundles.forEach(function (bundle) {
+          ((bundle && bundle.entry) || []).forEach(function (entry) {
+            if (entry.resource && entry.resource.resourceType === "Observation") {
+              observations.push(entry.resource);
+            }
           });
-
+        });
         renderResults(observations);
       }).catch(function () {
         setResult("height", "Not recorded", "");
