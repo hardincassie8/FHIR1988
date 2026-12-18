@@ -141,6 +141,38 @@
         }
       });
 
+    // Retrieves every page of a FHIR search Bundle and returns its Observation resources.
+    // It follows Bundle.link with relation "next" using the authorized SMART client and stops if a server repeats a page URL.
+    function fetchAllObservationPages(client, query) {
+      var resources = [];
+      var visited = {};
+
+      function readPage(url) {
+        if (visited[url]) {
+          return Promise.reject(new Error("The FHIR server returned a repeated Observation page link."));
+        }
+        visited[url] = true;
+        return client.request(url).then(function (bundle) {
+          if (!bundle || bundle.resourceType !== "Bundle") {
+            throw new Error("The FHIR server returned an unexpected response for the Observation search.");
+          }
+          var entries = Array.isArray(bundle.entry) ? bundle.entry : [];
+          entries.forEach(function (entry) {
+            if (entry && entry.resource && entry.resource.resourceType === "Observation") {
+              resources.push(entry.resource);
+            }
+          });
+          var links = Array.isArray(bundle.link) ? bundle.link : [];
+          var next = links.filter(function (link) {
+            return link && link.relation === "next" && link.url;
+          })[0];
+          return next ? readPage(next.url) : resources;
+        });
+      }
+
+      return readPage(query);
+    }
+
     // Requests the newest Observation for each requested LOINC code, limited to the authorized patient's id.
     // It reads Bundle.entry[].resource and shows the four selected results, an empty state, or a readable search error.
     function loadObservations(client, patientId, patient) {
