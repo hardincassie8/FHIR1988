@@ -54,7 +54,7 @@ echo "Resolved synthetic Patient/$patient_id"
 # Ensure the six expected dated HDL/LDL observations exist with the exact values.
 # Existing matching records are updated if their value is incorrect; reruns do not
 # create duplicates for the same patient, LOINC code, and effective date.
-while IFS='|' read -r date code display value unit; do
+while IFS='|' read -r date category code display value unit; do
   [[ -n "$date" ]] || continue
   token="http://loinc.org|$code"
   encoded_token="$(jq -rn --arg value "$token" '$value|@uri')"
@@ -73,10 +73,12 @@ while IFS='|' read -r date code display value unit; do
     continue
   fi
 
-  payload="$(jq -n --arg id "$resource_id" --arg patient "$patient_id" --arg date "$date" --arg code "$code" --arg display "$display" --argjson value "$value" --arg unit "$unit" '{
+  category_display="Laboratory"
+  if [[ "$category" == "vital-signs" ]]; then category_display="Vital Signs"; fi
+  payload="$(jq -n --arg id "$resource_id" --arg patient "$patient_id" --arg date "$date" --arg category "$category" --arg category_display "$category_display" --arg code "$code" --arg display "$display" --argjson value "$value" --arg unit "$unit" '{
     resourceType:"Observation",
     status:"final",
-    category:[{coding:[{system:"http://terminology.hl7.org/CodeSystem/observation-category",code:"laboratory",display:"Laboratory"}]}],
+    category:[{coding:[{system:"http://terminology.hl7.org/CodeSystem/observation-category",code:$category,display:$category_display}]}],
     code:{coding:[{system:"http://loinc.org",code:$code,display:$display}],text:$display},
     subject:{reference:("Patient/"+$patient)},
     effectiveDateTime:($date+"T12:00:00Z"),
@@ -94,18 +96,24 @@ while IFS='|' read -r date code display value unit; do
   [[ -n "$saved_id" ]] || { echo "FHIR server did not return an Observation ID for $display on $date." >&2; exit 1; }
   echo "$action Observation/$saved_id: $display $value $unit on $date"
 done <<'DATA'
-2026-01-01|2085-9|Cholesterol in HDL|35|mg/dL
-2026-01-01|13457-7|Cholesterol in LDL|145|mg/dL
-2026-06-01|2085-9|Cholesterol in HDL|38|mg/dL
-2026-06-01|13457-7|Cholesterol in LDL|138|mg/dL
-2026-12-01|2085-9|Cholesterol in HDL|40|mg/dL
-2026-12-01|13457-7|Cholesterol in LDL|130|mg/dL
+2026-01-01|laboratory|2085-9|Cholesterol in HDL|35|mg/dL
+2026-01-01|laboratory|13457-7|Cholesterol in LDL|145|mg/dL
+2026-06-01|laboratory|2085-9|Cholesterol in HDL|38|mg/dL
+2026-06-01|laboratory|13457-7|Cholesterol in LDL|138|mg/dL
+2026-12-01|laboratory|2085-9|Cholesterol in HDL|40|mg/dL
+2026-12-01|laboratory|13457-7|Cholesterol in LDL|130|mg/dL
+2026-01-01|vital-signs|8302-2|Body height|165|cm
+2026-01-01|vital-signs|29463-7|Body weight|72|kg
+2026-06-01|vital-signs|8302-2|Body height|165|cm
+2026-06-01|vital-signs|29463-7|Body weight|70|kg
+2026-12-01|vital-signs|8302-2|Body height|165|cm
+2026-12-01|vital-signs|29463-7|Body weight|68|kg
 DATA
 
-echo "Verifying all six exact patient-scoped observations..."
+echo "Verifying all twelve exact patient-scoped observations..."
 all_observations="$(fetch_all_resources "$FHIR_BASE_URL/Observation?patient=$patient_id&_count=100")"
 verified=0
-while IFS='|' read -r date code display value unit; do
+while IFS='|' read -r date category code display value unit; do
   [[ -n "$date" ]] || continue
   count="$(jq --arg code "$code" --arg date "$date" --arg patient "$patient_id" --argjson value "$value" '[.[] | select(.resourceType == "Observation") | select(any(.code.coding[]?; .system == "http://loinc.org" and .code == $code)) | select(.subject.reference == ("Patient/"+$patient)) | select((.effectiveDateTime // "" | startswith($date))) | select(.valueQuantity.value == $value)] | length' <<<"$all_observations")"
   if [[ "$count" -ne 1 ]]; then
@@ -114,12 +122,18 @@ while IFS='|' read -r date code display value unit; do
   fi
   ((verified+=1))
 done <<'DATA'
-2026-01-01|2085-9|Cholesterol in HDL|35|mg/dL
-2026-01-01|13457-7|Cholesterol in LDL|145|mg/dL
-2026-06-01|2085-9|Cholesterol in HDL|38|mg/dL
-2026-06-01|13457-7|Cholesterol in LDL|138|mg/dL
-2026-12-01|2085-9|Cholesterol in HDL|40|mg/dL
-2026-12-01|13457-7|Cholesterol in LDL|130|mg/dL
+2026-01-01|laboratory|2085-9|Cholesterol in HDL|35|mg/dL
+2026-01-01|laboratory|13457-7|Cholesterol in LDL|145|mg/dL
+2026-06-01|laboratory|2085-9|Cholesterol in HDL|38|mg/dL
+2026-06-01|laboratory|13457-7|Cholesterol in LDL|138|mg/dL
+2026-12-01|laboratory|2085-9|Cholesterol in HDL|40|mg/dL
+2026-12-01|laboratory|13457-7|Cholesterol in LDL|130|mg/dL
+2026-01-01|vital-signs|8302-2|Body height|165|cm
+2026-01-01|vital-signs|29463-7|Body weight|72|kg
+2026-06-01|vital-signs|8302-2|Body height|165|cm
+2026-06-01|vital-signs|29463-7|Body weight|70|kg
+2026-12-01|vital-signs|8302-2|Body height|165|cm
+2026-12-01|vital-signs|29463-7|Body weight|68|kg
 DATA
 
 echo "Verification passed: all $verified expected HDL/LDL observations exist for Patient/$patient_id."
