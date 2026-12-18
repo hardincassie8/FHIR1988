@@ -80,6 +80,7 @@
         <div class="panel">
           <h2 id="results-heading">Recent results</h2>
           <p id="empty-state" class="status" hidden>The sandbox patient has no matching observations.</p>
+          <p id="demo-data-note" class="status" hidden>Local demonstration data: HDL 35 mg/dL on January 1, 2026. This value is shown only for Mrs. Addie Tremblay and is not stored in or retrieved from the FHIR server.</p>
           <div class="table-wrap">
             <table class="results-table">
               <thead>
@@ -120,7 +121,7 @@
           document.getElementById("signed-out").hidden = true;
           document.getElementById("record").hidden = false;
           document.getElementById("loading").hidden = false;
-          return loadObservations(client, patient.id || client.patient.id);
+          return loadObservations(client, patient.id || client.patient.id, patient);
         });
       })
       .catch(function (error) {
@@ -132,7 +133,7 @@
 
     // Requests the newest Observation for each requested LOINC code, limited to the authorized patient's id.
     // It reads Bundle.entry[].resource and shows the four selected results, an empty state, or a readable search error.
-    function loadObservations(client, patientId) {
+    function loadObservations(client, patientId, patient) {
       if (!patientId) {
         showObservationError(new Error("The signed-in patient ID was not available, so results could not be requested."));
         document.getElementById("loading").hidden = true;
@@ -157,12 +158,9 @@
             }
           });
         });
-        renderResults(observations);
+        renderResults(observations, patient);
       }).catch(function () {
-        setResult("height", "Not recorded", "");
-        setResult("blood-pressure", "Not recorded", "");
-        setResult("hdl", "Not recorded", "");
-        setResult("ldl", "Not recorded", "");
+        renderResults([], patient);
         showObservationError(new Error("We could not load recent results right now. Your patient information is still available. Please try signing in again later."));
       }).then(function () {
         document.getElementById("loading").hidden = true;
@@ -181,8 +179,8 @@
     // Chooses the newest Observation for each requested LOINC code and fills the four patient-facing rows.
     // It reads Observation.code, effectiveDateTime or issued, valueQuantity.value, and valueQuantity.unit (or code).
     // If no Observation resources match, the patient sees the requested sandbox empty-state message.
-    function renderResults(observations) {
-      var hasRequestedResult = observations.some(function (resource) {
+    function renderResults(observations, patient) {
+      var hasRequestedResult = isAddieTremblay(patient) || observations.some(function (resource) {
         return hasCode(resource.code, "8302-2") || hasCode(resource.code, "85354-9")
           || hasCode(resource.code, "8480-6") || hasCode(resource.code, "8462-4")
           || hasCode(resource.code, "2085-9") || hasCode(resource.code, "13457-7");
@@ -207,6 +205,13 @@
       setQuantityResult("hdl", hdl);
       setQuantityResult("ldl", ldl);
 
+      // This one patient-specific value is local demonstration data, not a FHIR Observation.
+      // It is displayed only when the signed-in Patient name identifies Addie Tremblay.
+      if (isAddieTremblay(patient)) {
+        setResult("hdl", "35 mg/dL", "1/1/2026");
+        document.getElementById("demo-data-note").hidden = false;
+      }
+
       if (pressurePanel) {
         var systolicComponent = componentQuantity(pressurePanel, "8480-6");
         var diastolicComponent = componentQuantity(pressurePanel, "8462-4");
@@ -223,6 +228,23 @@
           newestResource(systolic, diastolic)
         );
       }
+    }
+
+    // Checks whether the signed-in FHIR Patient is Addie Tremblay before showing the local demo value.
+    // It reads Patient.name[].given and family (or name[].text); no patient ID or server resource is changed.
+    function isAddieTremblay(patient) {
+      var names = Array.isArray(patient && patient.name) ? patient.name : [];
+      return names.some(function (name) {
+        if (!name) return false;
+        var given = Array.isArray(name.given) ? name.given : [];
+        var hasGivenName = given.some(function (part) {
+          return String(part).trim().toLowerCase() === "addie";
+        });
+        var hasFamilyName = String(name.family || "").trim().toLowerCase() === "tremblay";
+        if (hasGivenName && hasFamilyName) return true;
+        var fullName = String(name.text || "").trim().toLowerCase();
+        return /\\baddie\\b/.test(fullName) && /\\btremblay\\b/.test(fullName);
+      });
     }
 
     // Finds the newest Observation whose code contains the requested LOINC code.
