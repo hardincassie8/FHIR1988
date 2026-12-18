@@ -264,7 +264,7 @@
         if (hasCode(resource.code, "8480-6")) group(resource).systolic.push(resource);
         if (hasCode(resource.code, "8462-4")) group(resource).diastolic.push(resource);
       });
-      var dates = sharedDates.filter(function (dateKey) { return byDate[dateKey] || true; });
+      var dates = sharedDates;
       var head = document.getElementById("vital-history-head");
       var tbody = document.getElementById("vital-history-body");
       head.textContent = "";
@@ -317,7 +317,7 @@
         dates.forEach(function (dateKey) {
           var cell = document.createElement("td");
           cell.className = "result-value";
-          cell.textContent = item.value(byDate[dateKey]) || "—";
+          cell.textContent = item.value(byDate[dateKey] || { heights: [], weights: [], pressures: [], systolic: [], diastolic: [] }) || "—";
           row.appendChild(cell);
         });
         tbody.appendChild(row);
