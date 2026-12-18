@@ -17,6 +17,23 @@ request() {
     -X "$method" "${headers[@]}" "$@" "$url"
 }
 
+# Read every page of a FHIR search so existing records and verification are not
+# limited to the first Bundle page.
+fetch_all_resources() {
+  local url="$1" bundle next page resources='[]'
+  while [[ -n "$url" ]]; do
+    bundle="$(request GET "$url")"
+    page="$(jq -c '[.entry[]?.resource // empty]' <<<"$bundle")"
+    resources="$(jq -cn --argjson old "$resources" --argjson page "$page" '$old + $page')"
+    next="$(jq -r '[.link[]? | select(.relation == "next") | .url][0] // empty' <<<"$bundle")"
+    if [[ -n "$next" && "$next" == /* ]]; then
+      next="${FHIR_BASE_URL%/}$next"
+    fi
+    url="$next"
+  done
+  printf '%s\n' "$resources"
+}
+
 echo "Checking configured FHIR endpoint: $FHIR_BASE_URL"
 metadata="$(request GET "$FHIR_BASE_URL/metadata")"
 [[ "$(jq -r '.resourceType // empty' <<<"$metadata")" == "CapabilityStatement" ]] || {
@@ -34,17 +51,29 @@ patient_id="$(jq -r '[.entry[]?.resource | select(.resourceType == "Patient") | 
 [[ -n "$patient_id" && "$patient_id" != "null" ]] || { echo "Could not resolve Addie Tremblay's Patient ID." >&2; exit 1; }
 echo "Resolved synthetic Patient/$patient_id"
 
-# Three dated HDL/LDL pairs. These values are illustrative synthetic demo data.
+# Ensure the six expected dated HDL/LDL observations exist with the exact values.
+# Existing matching records are updated if their value is incorrect; reruns do not
+# create duplicates for the same patient, LOINC code, and effective date.
 while IFS='|' read -r date code display value unit; do
   [[ -n "$date" ]] || continue
-  existing="$(request GET "$FHIR_BASE_URL/Observation?patient=$patient_id&code=http%3A%2F%2Floinc.org%7C$code&date=eq$date&_count=20")"
-  exists="$(jq --arg code "$code" --arg date "$date" '[.entry[]?.resource | select(.resourceType == "Observation") | select(any(.code.coding[]?; .system == "http://loinc.org" and .code == $code)) | select((.effectiveDateTime // "" | startswith($date)))] | length' <<<"$existing")"
-  if [[ "$exists" != "0" ]]; then
-    echo "Already present: $display on $date (skipping)"
+  token="http://loinc.org|$code"
+  encoded_token="$(jq -rn --arg value "$token" '$value|@uri')"
+  existing="$(fetch_all_resources "$FHIR_BASE_URL/Observation?patient=$patient_id&code=$encoded_token&_count=100")"
+  matches="$(jq --arg code "$code" --arg date "$date" --arg patient "$patient_id" '[.[] | select(.resourceType == "Observation") | select(any(.code.coding[]?; .system == "http://loinc.org" and .code == $code)) | select((.effectiveDateTime // "" | startswith($date))) | select(.subject.reference == ("Patient/"+$patient))]' <<<"$existing")"
+  match_count="$(jq 'length' <<<"$matches")"
+  if [[ "$match_count" -gt 1 ]]; then
+    echo "Found $match_count duplicate records for $display on $date. Refusing to create or update an ambiguous record." >&2
+    exit 1
+  fi
+
+  resource_id="$(jq -r '.[0].id // empty' <<<"$matches")"
+  current_value="$(jq -r '.[0].valueQuantity.value // empty' <<<"$matches")"
+  if [[ -n "$resource_id" && "$current_value" == "$value" ]]; then
+    echo "Verified existing: $display $value $unit on $date"
     continue
   fi
 
-  payload="$(jq -n --arg patient "$patient_id" --arg date "$date" --arg code "$code" --arg display "$display" --argjson value "$value" --arg unit "$unit" '{
+  payload="$(jq -n --arg id "$resource_id" --arg patient "$patient_id" --arg date "$date" --arg code "$code" --arg display "$display" --argjson value "$value" --arg unit "$unit" '{
     resourceType:"Observation",
     status:"final",
     category:[{coding:[{system:"http://terminology.hl7.org/CodeSystem/observation-category",code:"laboratory",display:"Laboratory"}]}],
@@ -52,11 +81,18 @@ while IFS='|' read -r date code display value unit; do
     subject:{reference:("Patient/"+$patient)},
     effectiveDateTime:($date+"T12:00:00Z"),
     valueQuantity:{value:$value,unit:$unit,system:"http://unitsofmeasure.org",code:$unit}
-  }')"
-  response="$(request POST "$FHIR_BASE_URL/Observation" --data "$payload")"
-  created_id="$(jq -r '.id // empty' <<<"$response")"
-  [[ -n "$created_id" ]] || { echo "FHIR server did not return an Observation ID for $display on $date." >&2; exit 1; }
-  echo "Created Observation/$created_id: $display $value $unit on $date"
+  } + (if $id == "" then {} else {id:$id} end)')"
+
+  if [[ -n "$resource_id" ]]; then
+    response="$(request PUT "$FHIR_BASE_URL/Observation/$resource_id" --data "$payload")"
+    action="Updated"
+  else
+    response="$(request POST "$FHIR_BASE_URL/Observation" --data "$payload")"
+    action="Created"
+  fi
+  saved_id="$(jq -r '.id // empty' <<<"$response")"
+  [[ -n "$saved_id" ]] || { echo "FHIR server did not return an Observation ID for $display on $date." >&2; exit 1; }
+  echo "$action Observation/$saved_id: $display $value $unit on $date"
 done <<'DATA'
 2026-01-01|2085-9|Cholesterol in HDL|35|mg/dL
 2026-01-01|13457-7|Cholesterol in LDL|145|mg/dL
@@ -66,12 +102,24 @@ done <<'DATA'
 2026-12-01|13457-7|Cholesterol in LDL|130|mg/dL
 DATA
 
-echo "Seeding completed. Verifying all six patient-scoped observations..."
-for code in 2085-9 13457-7; do
-  count="$(request GET "$FHIR_BASE_URL/Observation?patient=$patient_id&code=http%3A%2F%2Floinc.org%7C$code&_count=100" | jq --arg code "$code" '[.entry[]?.resource | select(.resourceType == "Observation") | select(any(.code.coding[]?; .system == "http://loinc.org" and .code == $code)) | select(.effectiveDateTime >= "2026-01-01" and .effectiveDateTime < "2027-01-01")] | length')"
-  if [[ "$count" -lt 3 ]]; then
-    echo "Verification failed: expected at least three $code observations in 2026; found $count." >&2
+echo "Verifying all six exact patient-scoped observations..."
+all_observations="$(fetch_all_resources "$FHIR_BASE_URL/Observation?patient=$patient_id&_count=100")"
+verified=0
+while IFS='|' read -r date code display value unit; do
+  [[ -n "$date" ]] || continue
+  count="$(jq --arg code "$code" --arg date "$date" --arg patient "$patient_id" --argjson value "$value" '[.[] | select(.resourceType == "Observation") | select(any(.code.coding[]?; .system == "http://loinc.org" and .code == $code)) | select(.subject.reference == ("Patient/"+$patient)) | select((.effectiveDateTime // "" | startswith($date))) | select(.valueQuantity.value == $value)] | length' <<<"$all_observations")"
+  if [[ "$count" -ne 1 ]]; then
+    echo "Verification failed for $display on $date: expected exactly one value $value; found $count." >&2
     exit 1
   fi
-done
-echo "Verification passed for Patient/$patient_id."
+  ((verified+=1))
+done <<'DATA'
+2026-01-01|2085-9|Cholesterol in HDL|35|mg/dL
+2026-01-01|13457-7|Cholesterol in LDL|145|mg/dL
+2026-06-01|2085-9|Cholesterol in HDL|38|mg/dL
+2026-06-01|13457-7|Cholesterol in LDL|138|mg/dL
+2026-12-01|2085-9|Cholesterol in HDL|40|mg/dL
+2026-12-01|13457-7|Cholesterol in LDL|130|mg/dL
+DATA
+
+echo "Verification passed: all $verified expected HDL/LDL observations exist for Patient/$patient_id."
