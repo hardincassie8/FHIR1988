@@ -234,17 +234,22 @@
     // It reads Patient.name[].given and family (or name[].text); no patient ID or server resource is changed.
     function isAddieTremblay(patient) {
       var names = Array.isArray(patient && patient.name) ? patient.name : [];
-      return names.some(function (name) {
+      var structuredNameMatches = names.some(function (name) {
         if (!name) return false;
         var given = Array.isArray(name.given) ? name.given : [];
         var hasGivenName = given.some(function (part) {
-          return String(part).trim().toLowerCase() === "addie";
+          return /\baddie\b/i.test(String(part));
         });
-        var hasFamilyName = String(name.family || "").trim().toLowerCase() === "tremblay";
+        var hasFamilyName = /\btremblay\b/i.test(String(name.family || ""));
         if (hasGivenName && hasFamilyName) return true;
-        var fullName = String(name.text || "").trim().toLowerCase();
-        return /\baddie\b/.test(fullName) && /\btremblay\b/.test(fullName);
+        var fullName = String(name.text || "").trim();
+        return /\baddie\b/i.test(fullName) && /\btremblay\b/i.test(fullName);
       });
+
+      // Use the exact name formatting shown on the page as a fallback so the demo gate agrees with the visible patient identity.
+      var displayedName = formatName(patient);
+      return structuredNameMatches
+        || (/\baddie\b/i.test(displayedName) && /\btremblay\b/i.test(displayedName));
     }
 
     // Finds the newest Observation whose code contains the requested LOINC code.
