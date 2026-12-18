@@ -84,12 +84,10 @@
           <div class="table-wrap">
             <table class="results-table">
               <thead>
-                <tr><th scope="col">Result</th><th scope="col">Value</th><th scope="col">Date</th></tr>
+                <tr><th scope="col">Date</th><th scope="col">Height</th><th scope="col">Weight</th><th scope="col">Blood pressure</th></tr>
               </thead>
-              <tbody>
-                <tr><th scope="row">Height</th><td id="height-value" class="result-value">Loading…</td><td id="height-date" class="result-date">—</td></tr>
-                <tr><th scope="row">Blood pressure</th><td id="blood-pressure-value" class="result-value">Loading…</td><td id="blood-pressure-date" class="result-date">—</td></tr>
-
+              <tbody id="vital-history-body">
+                <tr><td colspan="4">Loading height, weight, and vital sign observations…</td></tr>
               </tbody>
             </table>
           </div>
@@ -152,10 +150,10 @@
         return Promise.resolve();
       }
 
-      var codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
+      var codes = ["8302-2", "29463-7", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
       var requests = codes.map(function (code) {
         var token = "http://loinc.org|" + code;
-        var count = (code === "2085-9" || code === "13457-7") ? 100 : 1;
+        var count = 100;
         var query = "Observation?patient=" + encodeURIComponent(patientId)
           + "&code=" + encodeURIComponent(token)
           + "&_sort=-date&_count=" + count;
@@ -189,49 +187,97 @@
       document.getElementById("patient-age").textContent = formatAge(patient.birthDate);
     }
 
-    // Chooses the newest Observation for each requested LOINC code and fills the four patient-facing rows.
-    // It reads Observation.code, effectiveDateTime or issued, valueQuantity.value, and valueQuantity.unit (or code).
-    // If no Observation resources match, the patient sees the requested sandbox empty-state message.
+    // Renders the date-grouped vital-sign chart and the laboratory-results chart.
     function renderResults(observations, patient) {
       var hasRequestedResult = observations.some(function (resource) {
-        return hasCode(resource.code, "8302-2") || hasCode(resource.code, "85354-9")
-          || hasCode(resource.code, "8480-6") || hasCode(resource.code, "8462-4")
-          || hasCode(resource.code, "2085-9") || hasCode(resource.code, "13457-7");
+        return ["8302-2", "29463-7", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"]
+          .some(function (code) { return hasCode(resource.code, code); });
       });
-      if (!hasRequestedResult) {
-        document.getElementById("empty-state").hidden = false;
-        setResult("height", "Not recorded", "");
-        setResult("blood-pressure", "Not recorded", "");
-        renderLipidHistory([]);
+      document.getElementById("empty-state").hidden = hasRequestedResult;
+      renderVitalHistory(observations);
+      renderLipidHistory(observations);
+    }
+
+    // Groups all height, weight, and blood-pressure observations by collection date.
+    // Blood pressure can be stored as a panel or as separate systolic and diastolic observations.
+    function renderVitalHistory(observations) {
+      var byDate = {};
+      function group(resource) {
+        var rawDate = resource.effectiveDateTime || resource.issued || "";
+        var key = rawDate ? rawDate.slice(0, 10) : "undated";
+        if (!byDate[key]) byDate[key] = { heights: [], weights: [], pressures: [], systolic: [], diastolic: [] };
+        return byDate[key];
+      }
+
+      observations.forEach(function (resource) {
+        if (hasCode(resource.code, "8302-2")) group(resource).heights.push(resource);
+        if (hasCode(resource.code, "29463-7")) group(resource).weights.push(resource);
+        if (hasCode(resource.code, "85354-9")) group(resource).pressures.push(resource);
+        if (hasCode(resource.code, "8480-6")) group(resource).systolic.push(resource);
+        if (hasCode(resource.code, "8462-4")) group(resource).diastolic.push(resource);
+      });
+
+      var dates = Object.keys(byDate).sort(function (a, b) {
+        if (a === "undated") return 1;
+        if (b === "undated") return -1;
+        return b.localeCompare(a);
+      });
+      var tbody = document.getElementById("vital-history-body");
+      tbody.textContent = "";
+      if (!dates.length) {
+        var emptyRow = document.createElement("tr");
+        var emptyCell = document.createElement("td");
+        emptyCell.colSpan = 4;
+        emptyCell.textContent = "No height, weight, or vital sign observations were found for this patient.";
+        emptyRow.appendChild(emptyCell);
+        tbody.appendChild(emptyRow);
         return;
       }
 
-      var height = latestObservation(observations, "8302-2");
-      var hdl = latestObservation(observations, "2085-9");
-      var ldl = latestObservation(observations, "13457-7");
-      var pressurePanel = latestObservation(observations, "85354-9");
-      var systolic = latestObservation(observations, "8480-6");
-      var diastolic = latestObservation(observations, "8462-4");
+      dates.forEach(function (dateKey) {
+        var data = byDate[dateKey];
+        var row = document.createElement("tr");
+        var dateCell = document.createElement("th");
+        var heightCell = document.createElement("td");
+        var weightCell = document.createElement("td");
+        var pressureCell = document.createElement("td");
+        dateCell.scope = "row";
+        dateCell.textContent = dateKey === "undated" ? "Date not recorded" : new Date(dateKey + "T12:00:00").toLocaleDateString();
+        heightCell.className = "result-value";
+        weightCell.className = "result-value";
+        pressureCell.className = "result-value";
+        heightCell.textContent = data.heights.map(function (item) { return quantityText(item.valueQuantity); }).join(", ") || "—";
+        weightCell.textContent = data.weights.map(function (item) { return quantityText(item.valueQuantity); }).join(", ") || "—";
 
-      setQuantityResult("height", height);
-      renderLipidHistory(observations);
+        var pressureValues = [];
+        data.pressures.forEach(function (panel) {
+          var sys = componentQuantity(panel, "8480-6");
+          var dia = componentQuantity(panel, "8462-4");
+          if (sys || dia) pressureValues.push(bloodPressureText(sys, dia));
+        });
+        if (!pressureValues.length && (data.systolic.length || data.diastolic.length)) {
+          var sysLatest = latestObservation(data.systolic, "8480-6");
+          var diaLatest = latestObservation(data.diastolic, "8462-4");
+          pressureValues.push(bloodPressureText(sysLatest && sysLatest.valueQuantity, diaLatest && diaLatest.valueQuantity));
+        }
+        pressureCell.textContent = pressureValues.join("; ") || "—";
 
-      if (pressurePanel) {
-        var systolicComponent = componentQuantity(pressurePanel, "8480-6");
-        var diastolicComponent = componentQuantity(pressurePanel, "8462-4");
-        var systolicValue = systolicComponent || (systolic && systolic.valueQuantity);
-        var diastolicValue = diastolicComponent || (diastolic && diastolic.valueQuantity);
-        var pressureDateResource = pressurePanel;
-        if (!systolicComponent && systolic) pressureDateResource = newestResource(pressureDateResource, systolic);
-        if (!diastolicComponent && diastolic) pressureDateResource = newestResource(pressureDateResource, diastolic);
-        setBloodPressure(systolicValue, diastolicValue, pressureDateResource);
-      } else {
-        setBloodPressure(
-          systolic ? systolic.valueQuantity : null,
-          diastolic ? diastolic.valueQuantity : null,
-          newestResource(systolic, diastolic)
-        );
-      }
+        row.appendChild(dateCell);
+        row.appendChild(heightCell);
+        row.appendChild(weightCell);
+        row.appendChild(pressureCell);
+        tbody.appendChild(row);
+      });
+    }
+
+    function bloodPressureText(systolicQuantity, diastolicQuantity) {
+      var systolicValue = systolicQuantity && systolicQuantity.value != null ? String(systolicQuantity.value) : "Not recorded";
+      var diastolicValue = diastolicQuantity && diastolicQuantity.value != null ? String(diastolicQuantity.value) : "Not recorded";
+      var systolicUnit = systolicQuantity && (systolicQuantity.unit || systolicQuantity.code) || "";
+      var diastolicUnit = diastolicQuantity && (diastolicQuantity.unit || diastolicQuantity.code) || "";
+      if (systolicUnit && systolicUnit === diastolicUnit) return systolicValue + "/" + diastolicValue + " " + systolicUnit;
+      return systolicValue + (systolicUnit ? " " + systolicUnit : "") + " / "
+        + diastolicValue + (diastolicUnit ? " " + diastolicUnit : "");
     }
 
     // Retrieves every page of a FHIR search Bundle, following its next link when present.
