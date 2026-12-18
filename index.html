@@ -243,7 +243,7 @@
         var hasFamilyName = String(name.family || "").trim().toLowerCase() === "tremblay";
         if (hasGivenName && hasFamilyName) return true;
         var fullName = String(name.text || "").trim().toLowerCase();
-        return /\\baddie\\b/.test(fullName) && /\\btremblay\\b/.test(fullName);
+        return /\baddie\b/.test(fullName) && /\btremblay\b/.test(fullName);
       });
     }
 
