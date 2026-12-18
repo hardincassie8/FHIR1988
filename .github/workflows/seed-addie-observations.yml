@@ -22,6 +22,6 @@ jobs:
 
       - name: Seed and verify synthetic observations
         env:
-          FHIR_BASE_URL: ${{ secrets.FHIR_BASE_URL }}
+          FHIR_BASE_URL: https://launch.smarthealthit.org/v/r4/sim/WzMsIiIsIiIsIkFVVE8iLDAsMCwwLCIiLCIiLCIiLCIiLCIiLCIiLCIiLDAsMSwiIl0/fhir
           FHIR_BEARER_TOKEN: ${{ secrets.FHIR_BEARER_TOKEN }}
         run: bash scripts/seed-addie-observations.sh
