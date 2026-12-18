@@ -115,7 +115,7 @@ all_observations="$(fetch_all_resources "$FHIR_BASE_URL/Observation?patient=$pat
 verified=0
 while IFS='|' read -r date category code display value unit; do
   [[ -n "$date" ]] || continue
-  count="$(jq --arg code "$code" --arg date "$date" --arg patient "$patient_id" --argjson value "$value" '[.[] | select(.resourceType == "Observation") | select(any(.code.coding[]?; .system == "http://loinc.org" and .code == $code)) | select(.subject.reference == ("Patient/"+$patient)) | select((.effectiveDateTime // "" | startswith($date))) | select(.valueQuantity.value == $value)] | length' <<<"$all_observations")"
+  count="$(jq --arg code "$code" --arg date "$date" --arg patient "$patient_id" --arg unit "$unit" --argjson value "$value" '[.[] | select(.resourceType == "Observation") | select(any(.code.coding[]?; .system == "http://loinc.org" and .code == $code)) | select(.subject.reference == ("Patient/"+$patient)) | select((.effectiveDateTime // "" | startswith($date))) | select(.valueQuantity.value == $value and (.valueQuantity.unit == $unit or .valueQuantity.code == $unit))] | length' <<<"$all_observations")"
   if [[ "$count" -ne 1 ]]; then
     echo "Verification failed for $display on $date: expected exactly one value $value; found $count." >&2
     exit 1
@@ -136,4 +136,4 @@ done <<'DATA'
 2026-12-01|vital-signs|29463-7|Body weight|68|kg
 DATA
 
-echo "Verification passed: all $verified expected HDL/LDL observations exist for Patient/$patient_id."
+echo "Verification passed: all $verified expected laboratory and vital-sign observations, including units, exist for Patient/$patient_id."
