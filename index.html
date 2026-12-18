@@ -277,8 +277,8 @@
         return;
       }
       var rows = [
-        { label: "Height", value: function (data) { return data.heights.map(function (item) { return quantityText(item.valueQuantity); }).join(", "); } },
-        { label: "Weight", value: function (data) { return data.weights.map(function (item) { return quantityText(item.valueQuantity); }).join(", "); } },
+        { label: "Height", value: function (data) { return data.heights.map(function (item) { return wholeNumberQuantityText(item.valueQuantity); }).join(", "); } },
+        { label: "Weight", value: function (data) { return data.weights.map(function (item) { return wholeNumberQuantityText(item.valueQuantity); }).join(", "); } },
         { label: "Blood pressure", value: function (data) {
           var values = [];
           data.pressures.forEach(function (panel) {
@@ -416,6 +416,14 @@
       var value = resource.effectiveDateTime || resource.issued;
       var time = value ? Date.parse(value) : 0;
       return Number.isFinite(time) ? time : 0;
+    }
+
+    // Formats height and weight as whole numbers while preserving their FHIR units.
+    function wholeNumberQuantityText(quantity) {
+      if (!quantity || quantity.value == null) return "Not recorded";
+      var unit = quantity.unit || quantity.code || "";
+      var value = Math.round(Number(quantity.value));
+      return String(value) + (unit ? " " + unit : "");
     }
 
     // Formats an Observation valueQuantity as a number followed by its unit.
