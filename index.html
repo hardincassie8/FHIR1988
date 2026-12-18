@@ -226,12 +226,30 @@
           .some(function (code) { return hasCode(resource.code, code); });
       });
       document.getElementById("empty-state").hidden = hasRequestedResult;
-      renderVitalHistory(observations);
-      renderLipidHistory(observations);
+      var sharedDates = getLaboratoryDateKeys(observations);
+      renderVitalHistory(observations, sharedDates);
+      renderLipidHistory(observations, sharedDates);
+    }
+
+    // Uses the three newest dates represented in Laboratory Results so both charts share identical date columns.
+    function getLaboratoryDateKeys(observations) {
+      var dateSet = {};
+      observations.forEach(function (resource) {
+        if (!hasCode(resource.code, "2085-9") && !hasCode(resource.code, "13457-7")) return;
+        var rawDate = resource.effectiveDateTime || resource.issued || "";
+        var dateKey = rawDate ? rawDate.slice(0, 10) : "undated";
+        dateSet[dateKey] = true;
+      });
+      return Object.keys(dateSet).sort(function (a, b) {
+        if (a === "undated") return 1;
+        if (b === "undated") return -1;
+        return b.localeCompare(a);
+      }).slice(0, 3);
     }
 
     // Transposes vital-sign observations: dates are columns and measurements are rows.
-    function renderVitalHistory(observations) {
+    // The shared date list is taken from the three newest dates in Laboratory Results.
+    function renderVitalHistory(observations, sharedDates) {
       var byDate = {};
       function group(resource) {
         var rawDate = resource.effectiveDateTime || resource.issued || "";
@@ -246,11 +264,7 @@
         if (hasCode(resource.code, "8480-6")) group(resource).systolic.push(resource);
         if (hasCode(resource.code, "8462-4")) group(resource).diastolic.push(resource);
       });
-      var dates = Object.keys(byDate).sort(function (a, b) {
-        if (a === "undated") return 1;
-        if (b === "undated") return -1;
-        return b.localeCompare(a);
-      });
+      var dates = sharedDates.filter(function (dateKey) { return byDate[dateKey] || true; });
       var head = document.getElementById("vital-history-head");
       var tbody = document.getElementById("vital-history-body");
       head.textContent = "";
@@ -321,7 +335,8 @@
     }
 
     // Transposes laboratory observations so each date is a column and each test is a row.
-    function renderLipidHistory(observations) {
+    // Uses the same three newest laboratory dates supplied to the vital-sign chart.
+    function renderLipidHistory(observations, sharedDates) {
       var byDate = {};
       observations.forEach(function (resource) {
         var isHdl = hasCode(resource.code, "2085-9");
@@ -332,11 +347,7 @@
         if (!byDate[dateKey]) byDate[dateKey] = { hdl: [], ldl: [] };
         byDate[dateKey][isHdl ? "hdl" : "ldl"].push(resource);
       });
-      var dates = Object.keys(byDate).sort(function (a, b) {
-        if (a === "undated") return 1;
-        if (b === "undated") return -1;
-        return b.localeCompare(a);
-      });
+      var dates = sharedDates;
       var head = document.getElementById("lipid-history-head");
       var tbody = document.getElementById("lipid-history-body");
       head.textContent = "";
