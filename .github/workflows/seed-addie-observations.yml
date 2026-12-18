@@ -24,16 +24,20 @@ jobs:
       - name: Install JSON tooling
         run: sudo apt-get update && sudo apt-get install -y jq
 
-      - name: Run only at 7 AM Central for scheduled executions
+      - name: Check 7 AM Central schedule window
+        id: timeguard
         if: github.event_name == 'schedule'
         run: |
           local_hour="$(TZ=America/Chicago date +%H)"
-          if [[ "$local_hour" != "07" ]]; then
+          if [[ "$local_hour" == "07" ]]; then
+            echo "run_seed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_seed=false" >> "$GITHUB_OUTPUT"
             echo "Not 7 AM Central; this duplicate DST-window trigger is skipped."
-            exit 0
           fi
 
       - name: Seed and verify synthetic observations
+        if: github.event_name == 'workflow_dispatch' || steps.timeguard.outputs.run_seed == 'true'
         env:
           FHIR_BASE_URL: ${{ secrets.FHIR_BASE_URL }}
           FHIR_BEARER_TOKEN: ${{ secrets.FHIR_BEARER_TOKEN }}
