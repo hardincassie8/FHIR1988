@@ -1,4 +1,4 @@
-name: Reload synthetic Addie Tremblay lab data
+name: Reload synthetic Addie Tremblay observations
 
 on:
   workflow_dispatch:
