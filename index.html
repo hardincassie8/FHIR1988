@@ -200,15 +200,12 @@
       if (pressurePanel) {
         var systolicComponent = componentQuantity(pressurePanel, "8480-6");
         var diastolicComponent = componentQuantity(pressurePanel, "8462-4");
-        if (systolicComponent || diastolicComponent) {
-          setBloodPressure(systolicComponent, diastolicComponent, pressurePanel);
-        } else {
-          setBloodPressure(
-            systolic ? systolic.valueQuantity : null,
-            diastolic ? diastolic.valueQuantity : null,
-            newestResource(systolic, diastolic)
-          );
-        }
+        var systolicValue = systolicComponent || (systolic && systolic.valueQuantity);
+        var diastolicValue = diastolicComponent || (diastolic && diastolic.valueQuantity);
+        var pressureDateResource = pressurePanel;
+        if (!systolicComponent && systolic) pressureDateResource = newestResource(pressureDateResource, systolic);
+        if (!diastolicComponent && diastolic) pressureDateResource = newestResource(pressureDateResource, diastolic);
+        setBloodPressure(systolicValue, diastolicValue, pressureDateResource);
       } else {
         setBloodPressure(
           systolic ? systolic.valueQuantity : null,
