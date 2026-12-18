@@ -171,6 +171,7 @@
     // It reads Bundle.entry[].resource and follows the Bundle's next link; the student sees all matching results considered before the newest is selected.
     function readAllObservationPages(client, query) {
       var observations = [];
+      // Reads Observation resources from one returned Bundle page and follows its next link when present.
       function collectPage(bundle) {
         ((bundle && bundle.entry) || []).forEach(function (entry) {
           if (entry.resource && entry.resource.resourceType === "Observation") {
