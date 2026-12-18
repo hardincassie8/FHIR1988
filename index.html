@@ -83,11 +83,11 @@
           <p id="empty-state" class="status" hidden>The sandbox patient has no matching observations.</p>
           <div class="table-wrap">
             <table class="results-table">
-              <thead>
-                <tr><th scope="col">Date</th><th scope="col">Height</th><th scope="col">Weight</th><th scope="col">Blood pressure</th></tr>
+              <thead id="vital-history-head">
+                <tr><th scope="col">Result</th><th scope="col">Loading dates…</th></tr>
               </thead>
               <tbody id="vital-history-body">
-                <tr><td colspan="4">Loading height, weight, and vital sign observations…</td></tr>
+                <tr><td colspan="2">Loading height, weight, and vital sign observations…</td></tr>
               </tbody>
             </table>
           </div>
@@ -95,11 +95,11 @@
             <h2 id="lipid-history-heading">Laboratory Results</h2>
             <div class="table-wrap">
               <table class="results-table lipid-chart">
-                <thead>
-                  <tr><th scope="col">Date</th><th scope="col">HDL</th><th scope="col">LDL</th></tr>
+                <thead id="lipid-history-head">
+                  <tr><th scope="col">Result</th><th scope="col">Loading dates…</th></tr>
                 </thead>
                 <tbody id="lipid-history-body">
-                  <tr><td colspan="3">Loading HDL and LDL observations…</td></tr>
+                  <tr><td colspan="2">Loading HDL and LDL observations…</td></tr>
                 </tbody>
               </table>
             </div>
@@ -198,8 +198,7 @@
       renderLipidHistory(observations);
     }
 
-    // Groups all height, weight, and blood-pressure observations by collection date.
-    // Blood pressure can be stored as a panel or as separate systolic and diastolic observations.
+    // Transposes vital-sign observations: dates are columns and measurements are rows.
     function renderVitalHistory(observations) {
       var byDate = {};
       function group(resource) {
@@ -208,7 +207,6 @@
         if (!byDate[key]) byDate[key] = { heights: [], weights: [], pressures: [], systolic: [], diastolic: [] };
         return byDate[key];
       }
-
       observations.forEach(function (resource) {
         if (hasCode(resource.code, "8302-2")) group(resource).heights.push(resource);
         if (hasCode(resource.code, "29463-7")) group(resource).weights.push(resource);
@@ -216,56 +214,66 @@
         if (hasCode(resource.code, "8480-6")) group(resource).systolic.push(resource);
         if (hasCode(resource.code, "8462-4")) group(resource).diastolic.push(resource);
       });
-
       var dates = Object.keys(byDate).sort(function (a, b) {
         if (a === "undated") return 1;
         if (b === "undated") return -1;
         return b.localeCompare(a);
       });
+      var head = document.getElementById("vital-history-head");
       var tbody = document.getElementById("vital-history-body");
+      head.textContent = "";
       tbody.textContent = "";
+      var header = document.createElement("tr");
+      var resultHeader = document.createElement("th");
+      resultHeader.scope = "col";
+      resultHeader.textContent = "Result";
+      header.appendChild(resultHeader);
+      dates.forEach(function (dateKey) {
+        var th = document.createElement("th");
+        th.scope = "col";
+        th.textContent = dateLabel(dateKey);
+        header.appendChild(th);
+      });
+      head.appendChild(header);
       if (!dates.length) {
-        var emptyRow = document.createElement("tr");
-        var emptyCell = document.createElement("td");
-        emptyCell.colSpan = 4;
-        emptyCell.textContent = "No height, weight, or vital sign observations were found for this patient.";
-        emptyRow.appendChild(emptyCell);
-        tbody.appendChild(emptyRow);
+        var empty = document.createElement("tr");
+        var cell = document.createElement("td");
+        cell.colSpan = 2;
+        cell.textContent = "No height, weight, or vital sign observations were found for this patient.";
+        empty.appendChild(cell);
+        tbody.appendChild(empty);
         return;
       }
-
-      dates.forEach(function (dateKey) {
-        var data = byDate[dateKey];
+      var rows = [
+        { label: "Height", value: function (data) { return data.heights.map(function (item) { return quantityText(item.valueQuantity); }).join(", "); } },
+        { label: "Weight", value: function (data) { return data.weights.map(function (item) { return quantityText(item.valueQuantity); }).join(", "); } },
+        { label: "Blood pressure", value: function (data) {
+          var values = [];
+          data.pressures.forEach(function (panel) {
+            var sys = componentQuantity(panel, "8480-6");
+            var dia = componentQuantity(panel, "8462-4");
+            if (sys || dia) values.push(bloodPressureText(sys, dia));
+          });
+          if (!values.length && (data.systolic.length || data.diastolic.length)) {
+            var sysLatest = latestObservation(data.systolic, "8480-6");
+            var diaLatest = latestObservation(data.diastolic, "8462-4");
+            values.push(bloodPressureText(sysLatest && sysLatest.valueQuantity, diaLatest && diaLatest.valueQuantity));
+          }
+          return values.join("; ");
+        } }
+      ];
+      rows.forEach(function (item) {
         var row = document.createElement("tr");
-        var dateCell = document.createElement("th");
-        var heightCell = document.createElement("td");
-        var weightCell = document.createElement("td");
-        var pressureCell = document.createElement("td");
-        dateCell.scope = "row";
-        dateCell.textContent = dateKey === "undated" ? "Date not recorded" : new Date(dateKey + "T12:00:00").toLocaleDateString();
-        heightCell.className = "result-value";
-        weightCell.className = "result-value";
-        pressureCell.className = "result-value";
-        heightCell.textContent = data.heights.map(function (item) { return quantityText(item.valueQuantity); }).join(", ") || "—";
-        weightCell.textContent = data.weights.map(function (item) { return quantityText(item.valueQuantity); }).join(", ") || "—";
-
-        var pressureValues = [];
-        data.pressures.forEach(function (panel) {
-          var sys = componentQuantity(panel, "8480-6");
-          var dia = componentQuantity(panel, "8462-4");
-          if (sys || dia) pressureValues.push(bloodPressureText(sys, dia));
+        var label = document.createElement("th");
+        label.scope = "row";
+        label.textContent = item.label;
+        row.appendChild(label);
+        dates.forEach(function (dateKey) {
+          var cell = document.createElement("td");
+          cell.className = "result-value";
+          cell.textContent = item.value(byDate[dateKey]) || "—";
+          row.appendChild(cell);
         });
-        if (!pressureValues.length && (data.systolic.length || data.diastolic.length)) {
-          var sysLatest = latestObservation(data.systolic, "8480-6");
-          var diaLatest = latestObservation(data.diastolic, "8462-4");
-          pressureValues.push(bloodPressureText(sysLatest && sysLatest.valueQuantity, diaLatest && diaLatest.valueQuantity));
-        }
-        pressureCell.textContent = pressureValues.join("; ") || "—";
-
-        row.appendChild(dateCell);
-        row.appendChild(heightCell);
-        row.appendChild(weightCell);
-        row.appendChild(pressureCell);
         tbody.appendChild(row);
       });
     }
@@ -280,25 +288,7 @@
         + diastolicValue + (diastolicUnit ? " " + diastolicUnit : "");
     }
 
-    // Retrieves every page of a FHIR search Bundle, following its next link when present.
-    // This prevents older HDL/LDL observations from being hidden by the server's page-size limit.
-    function fetchAllObservationPages(client, queryOrUrl) {
-      return client.request(queryOrUrl).then(function (bundle) {
-        var resources = ((bundle && bundle.entry) || []).map(function (entry) {
-          return entry.resource;
-        }).filter(Boolean);
-        var next = ((bundle && bundle.link) || []).filter(function (link) {
-          return link && link.relation === "next" && link.url;
-        })[0];
-        if (!next) return resources;
-        return fetchAllObservationPages(client, next.url).then(function (remaining) {
-          return resources.concat(remaining);
-        });
-      });
-    }
-
-    // Groups every returned HDL and LDL Observation into one row per date.
-    // The displayed values and dates come from the authorized patient's FHIR resources.
+    // Transposes laboratory observations so each date is a column and each test is a row.
     function renderLipidHistory(observations) {
       var byDate = {};
       observations.forEach(function (resource) {
@@ -310,40 +300,61 @@
         if (!byDate[dateKey]) byDate[dateKey] = { hdl: [], ldl: [] };
         byDate[dateKey][isHdl ? "hdl" : "ldl"].push(resource);
       });
-
       var dates = Object.keys(byDate).sort(function (a, b) {
         if (a === "undated") return 1;
         if (b === "undated") return -1;
         return b.localeCompare(a);
       });
+      var head = document.getElementById("lipid-history-head");
       var tbody = document.getElementById("lipid-history-body");
+      head.textContent = "";
       tbody.textContent = "";
+      var header = document.createElement("tr");
+      var resultHeader = document.createElement("th");
+      resultHeader.scope = "col";
+      resultHeader.textContent = "Result";
+      header.appendChild(resultHeader);
+      dates.forEach(function (dateKey) {
+        var th = document.createElement("th");
+        th.scope = "col";
+        th.textContent = dateLabel(dateKey);
+        header.appendChild(th);
+      });
+      head.appendChild(header);
       if (!dates.length) {
-        var emptyRow = document.createElement("tr");
-        var emptyCell = document.createElement("td");
-        emptyCell.colSpan = 3;
-        emptyCell.textContent = "No HDL or LDL observations were found for this patient.";
-        emptyRow.appendChild(emptyCell);
-        tbody.appendChild(emptyRow);
+        var empty = document.createElement("tr");
+        var cell = document.createElement("td");
+        cell.colSpan = 2;
+        cell.textContent = "No HDL or LDL observations were found for this patient.";
+        empty.appendChild(cell);
+        tbody.appendChild(empty);
         return;
       }
-
-      dates.forEach(function (dateKey) {
+      [
+        { label: "HDL", key: "hdl" },
+        { label: "LDL", key: "ldl" }
+      ].forEach(function (item) {
         var row = document.createElement("tr");
-        var dateCell = document.createElement("th");
-        var hdlCell = document.createElement("td");
-        var ldlCell = document.createElement("td");
-        dateCell.scope = "row";
-        dateCell.textContent = dateKey === "undated" ? "Date not recorded" : new Date(dateKey + "T12:00:00").toLocaleDateString();
-        hdlCell.className = "result-value";
-        ldlCell.className = "result-value";
-        hdlCell.textContent = byDate[dateKey].hdl.map(function (item) { return quantityText(item.valueQuantity); }).join(", ") || "—";
-        ldlCell.textContent = byDate[dateKey].ldl.map(function (item) { return quantityText(item.valueQuantity); }).join(", ") || "—";
-        row.appendChild(dateCell);
-        row.appendChild(hdlCell);
-        row.appendChild(ldlCell);
+        var label = document.createElement("th");
+        label.scope = "row";
+        label.textContent = item.label;
+        row.appendChild(label);
+        dates.forEach(function (dateKey) {
+          var cell = document.createElement("td");
+          cell.className = "result-value";
+          cell.textContent = byDate[dateKey][item.key].map(function (resource) {
+            return quantityText(resource.valueQuantity);
+          }).join(", ") || "—";
+          row.appendChild(cell);
+        });
         tbody.appendChild(row);
       });
+    }
+
+    function dateLabel(dateKey) {
+      if (dateKey === "undated") return "Date not recorded";
+      var date = new Date(dateKey + "T12:00:00");
+      return Number.isNaN(date.getTime()) ? dateKey : date.toLocaleDateString();
     }
 
     // Finds the newest Observation whose code contains the requested LOINC code.
