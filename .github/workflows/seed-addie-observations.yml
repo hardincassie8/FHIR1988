@@ -2,10 +2,6 @@ name: Reload synthetic Addie Tremblay lab data
 
 on:
   workflow_dispatch:
-  schedule:
-    # Run at both UTC hours around 7:00 AM America/Chicago; the guard below
-    # permits exactly 7:00 local time across daylight-saving transitions.
-    - cron: "0 12,13 * * *"
 
 permissions:
   contents: read
@@ -24,20 +20,7 @@ jobs:
       - name: Install JSON tooling
         run: sudo apt-get update && sudo apt-get install -y jq
 
-      - name: Check 7 AM Central schedule window
-        id: timeguard
-        if: github.event_name == 'schedule'
-        run: |
-          local_hour="$(TZ=America/Chicago date +%H)"
-          if [[ "$local_hour" == "07" ]]; then
-            echo "run_seed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run_seed=false" >> "$GITHUB_OUTPUT"
-            echo "Not 7 AM Central; this duplicate DST-window trigger is skipped."
-          fi
-
       - name: Seed and verify synthetic observations
-        if: github.event_name == 'workflow_dispatch' || steps.timeguard.outputs.run_seed == 'true'
         env:
           FHIR_BASE_URL: ${{ secrets.FHIR_BASE_URL }}
           FHIR_BEARER_TOKEN: ${{ secrets.FHIR_BEARER_TOKEN }}
