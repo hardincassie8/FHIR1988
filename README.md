@@ -48,6 +48,49 @@ The app uses the `fhirclient` JavaScript library from a CDN and the SMART standa
 
 The current page displays patient demographics and selected observations. The additional scopes are included in the authorization request for the SMART launch demonstration; they do not mean those additional resource types are currently shown in the interface.
 
+## SMART configuration and authorization explained
+
+The SMART settings below are configured in `launch.html`. In plain language, they tell the SMART server which app is requesting access, which patient sign-in flow to use, what information the app wants permission to read, and where the browser should return after sign-in.
+
+| Setting or function | What it means | How this app uses it |
+| --- | --- | --- |
+| Launch type | The kind of SMART sign-in being started. | The app uses a standalone patient launch. The patient starts sign-in from this app and selects a synthetic patient in the sandbox. |
+| Issuer (`iss`) | The address of the FHIR server that provides the records and SMART authorization service. | `launch.html` builds the SMART Health IT R4 simulator URL and passes it as `iss`. |
+| Client ID (`clientId`) | The public identifier for the application. It tells the SMART server which app is requesting access. It is not a password or client secret. | The configured value is `my_web_app`. |
+| Scopes (`scope`) | The permissions the app asks the patient to grant. | The app requests `openid`, `fhirUser`, `launch/patient`, and patient-level read access for Patient, Observation, AllergyIntolerance, Condition, MedicationRequest, and Immunization. |
+| Redirect URI (`redirectUri`) | The page the SMART server sends the browser back to after authorization. | The app sets this to `index.html`, which resolves to the deployed app's patient-record page. |
+| `FHIR.oauth2.authorize()` | Starts authorization and sends the browser to the SMART authorization server. | This runs in `launch.html` with the client ID, scopes, issuer, and redirect URI. |
+| `FHIR.oauth2.ready()` | Restores the authorized SMART client after the browser returns to the app. | This runs in `index.html`. The app then reads the signed-in Patient resource and requests that patient's Observation resources. |
+
+### What happens during sign-in
+
+1. The patient opens the app and selects **Sign in**.
+2. `launch.html` calls `FHIR.oauth2.authorize()` with the standalone launch settings.
+3. The browser goes to the SMART Health IT R4 sandbox, where the patient signs in and authorizes the requested access.
+4. The sandbox redirects the browser to `index.html` with the authorization response.
+5. `index.html` calls `FHIR.oauth2.ready()` to restore the authorized client.
+6. The app reads the Patient resource and uses the patient ID to search for the selected Observation codes.
+7. The app displays the patient demographics and the available results in its two tables.
+
+### Understanding the requested scopes
+
+The current scope request includes read permissions for Patient, Observation, AllergyIntolerance, Condition, MedicationRequest, and Immunization, in addition to the SMART/OIDC launch scopes. The current interface displays Patient demographics and selected Observation data only. A requested permission is not proof that the app currently retrieves or displays that resource type.
+
+## Credential submission preparation
+
+The credential submission instructions shown in the course FAQ ask you to prepare the following items before opening the submission form:
+
+| Submission item | What to prepare |
+| --- | --- |
+| Name and institutional email | Your full name as it should appear on the credential and your institutional `.edu` email address (or the equivalent accepted by your institution). |
+| Institution and program | The name of your institution and academic program. |
+| Deployed application link | A working link to the published app. Include the launcher or sandbox information, any required settings, and step-by-step launch instructions in this README. |
+| Repository link | A link to the source-code repository so reviewers can inspect the application and identify your implementation. |
+| README | Explain the app's purpose, launch instructions, FHIR resources, SMART workflow and settings, and your contribution. Annotated code or sequence diagrams can help reviewers understand the implementation. |
+| Recorded demonstration | Prepare a YouTube recording that is ideally 6–8 minutes and must not exceed 10 minutes. Show the app working and explain how it is implemented. Check that reviewers can both see and hear the recording. |
+
+Before submitting, verify that the deployed app link opens, the SMART sign-in flow works, the repository is accessible to reviewers, and the recording link can be viewed. Add your own name, institutional email, institution, and program to the credential submission form; those personal details are not included in this public project README.
+
 ## Synthetic sample observations
 
 This repository includes a manually triggered GitHub Actions workflow for loading example observations for the synthetic Addie Tremblay patient in the configured SMART Health IT sandbox.
