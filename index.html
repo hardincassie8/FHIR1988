@@ -106,6 +106,10 @@
   <script>
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
+    if (cameBackFromAuth) {
+      document.getElementById("signed-out").hidden = true;
+      document.getElementById("loading").hidden = false;
+    }
 
     // Waits for the authorized SMART client, reads the signed-in Patient, then requests that patient's observations.
     // The patient read uses the Patient resource fields name, gender, and birthDate; the page shows identity before results load.
@@ -120,6 +124,7 @@
         });
       })
       .catch(function (error) {
+        document.getElementById("loading").hidden = true;
         if (cameBackFromAuth || location.search) {
           showAuthError(error);
         }
