@@ -149,6 +149,10 @@
 
         renderResults(observations);
       }).catch(function () {
+        setResult("height", "Not recorded", "");
+        setResult("blood-pressure", "Not recorded", "");
+        setResult("hdl", "Not recorded", "");
+        setResult("ldl", "Not recorded", "");
         showObservationError(new Error("We could not load recent results right now. Your patient information is still available. Please try signing in again later."));
       }).then(function () {
         document.getElementById("loading").hidden = true;
@@ -168,7 +172,12 @@
     // It reads Observation.code, effectiveDateTime or issued, valueQuantity.value, and valueQuantity.unit (or code).
     // If no Observation resources match, the patient sees the requested sandbox empty-state message.
     function renderResults(observations) {
-      if (!observations.length) {
+      var hasRequestedResult = observations.some(function (resource) {
+        return hasCode(resource.code, "8302-2") || hasCode(resource.code, "85354-9")
+          || hasCode(resource.code, "8480-6") || hasCode(resource.code, "8462-4")
+          || hasCode(resource.code, "2085-9") || hasCode(resource.code, "13457-7");
+      });
+      if (!hasRequestedResult) {
         document.getElementById("empty-state").hidden = false;
         setResult("height", "Not recorded", "");
         setResult("blood-pressure", "Not recorded", "");
