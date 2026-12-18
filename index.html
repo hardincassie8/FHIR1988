@@ -144,7 +144,7 @@
         var token = "http://loinc.org|" + code;
         var query = "Observation?patient=" + encodeURIComponent(patientId)
           + "&code=" + encodeURIComponent(token)
-          + "&_sort=-date&_count=1";
+          + "&_sort=-date";
         return readAllObservationPages(client, query);
       });
 
