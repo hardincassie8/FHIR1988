@@ -106,9 +106,9 @@
   <script>
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
+    document.getElementById("loading").hidden = false;
     if (cameBackFromAuth) {
       document.getElementById("signed-out").hidden = true;
-      document.getElementById("loading").hidden = false;
     }
 
     // Waits for the authorized SMART client, reads the signed-in Patient, then requests that patient's observations.
