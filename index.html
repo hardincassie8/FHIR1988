@@ -94,12 +94,12 @@
             </table>
           </div>
           <section aria-labelledby="lipid-history-heading">
-            <h2 id="lipid-history-heading">HDL and LDL history</h2>
-            <p>All HDL and LDL observations recorded for this signed-in patient are retrieved from the FHIR server.</p>
+            <h2 id="lipid-history-heading">HDL and LDL history by date</h2>
+            <p>Results are grouped by collection date and retrieved from the FHIR server for this signed-in patient.</p>
             <div class="table-wrap">
-              <table class="results-table">
+              <table class="results-table lipid-chart">
                 <thead>
-                  <tr><th scope="col">Test</th><th scope="col">Value</th><th scope="col">Date</th></tr>
+                  <tr><th scope="col">Date</th><th scope="col">HDL</th><th scope="col">LDL</th></tr>
                 </thead>
                 <tbody id="lipid-history-body">
                   <tr><td colspan="3">Loading HDL and LDL observations…</td></tr>
@@ -160,15 +160,15 @@
         var query = "Observation?patient=" + encodeURIComponent(patientId)
           + "&code=" + encodeURIComponent(token)
           + "&_sort=-date&_count=" + count;
-        return client.request(query);
+        return fetchAllObservationPages(client, query);
       });
 
-      return Promise.all(requests).then(function (bundles) {
+      return Promise.all(requests).then(function (results) {
         var observations = [];
-        bundles.forEach(function (bundle) {
-          ((bundle && bundle.entry) || []).forEach(function (entry) {
-            if (entry.resource && entry.resource.resourceType === "Observation") {
-              observations.push(entry.resource);
+        results.forEach(function (resources) {
+          resources.forEach(function (resource) {
+            if (resource && resource.resourceType === "Observation") {
+              observations.push(resource);
             }
           });
         });
@@ -235,24 +235,45 @@
       }
     }
 
-    // Displays every HDL and LDL Observation returned for the authorized signed-in patient.
-    // It reads the patient-scoped Observation resources and shows their values and effective dates from FHIR.
+    // Retrieves every page of a FHIR search Bundle, following its next link when present.
+    // This prevents older HDL/LDL observations from being hidden by the server's page-size limit.
+    function fetchAllObservationPages(client, queryOrUrl) {
+      return client.request(queryOrUrl).then(function (bundle) {
+        var resources = ((bundle && bundle.entry) || []).map(function (entry) {
+          return entry.resource;
+        }).filter(Boolean);
+        var next = ((bundle && bundle.link) || []).filter(function (link) {
+          return link && link.relation === "next" && link.url;
+        })[0];
+        if (!next) return resources;
+        return fetchAllObservationPages(client, next.url).then(function (remaining) {
+          return resources.concat(remaining);
+        });
+      });
+    }
+
+    // Groups every returned HDL and LDL Observation into one row per date.
+    // The displayed values and dates come from the authorized patient's FHIR resources.
     function renderLipidHistory(observations) {
-      var rows = observations.filter(function (resource) {
-        return hasCode(resource.code, "2085-9") || hasCode(resource.code, "13457-7");
-      }).map(function (resource) {
-        return {
-          label: hasCode(resource.code, "2085-9") ? "HDL" : "LDL",
-          resource: resource
-        };
-      }).sort(function (a, b) {
-        return observationTime(b.resource) - observationTime(a.resource)
-          || a.label.localeCompare(b.label);
+      var byDate = {};
+      observations.forEach(function (resource) {
+        var isHdl = hasCode(resource.code, "2085-9");
+        var isLdl = hasCode(resource.code, "13457-7");
+        if (!isHdl && !isLdl) return;
+        var rawDate = resource.effectiveDateTime || resource.issued || "";
+        var dateKey = rawDate ? rawDate.slice(0, 10) : "undated";
+        if (!byDate[dateKey]) byDate[dateKey] = { hdl: [], ldl: [] };
+        byDate[dateKey][isHdl ? "hdl" : "ldl"].push(resource);
       });
 
+      var dates = Object.keys(byDate).sort(function (a, b) {
+        if (a === "undated") return 1;
+        if (b === "undated") return -1;
+        return b.localeCompare(a);
+      });
       var tbody = document.getElementById("lipid-history-body");
       tbody.textContent = "";
-      if (!rows.length) {
+      if (!dates.length) {
         var emptyRow = document.createElement("tr");
         var emptyCell = document.createElement("td");
         emptyCell.colSpan = 3;
@@ -262,20 +283,20 @@
         return;
       }
 
-      rows.forEach(function (item) {
+      dates.forEach(function (dateKey) {
         var row = document.createElement("tr");
-        var testCell = document.createElement("th");
-        var valueCell = document.createElement("td");
-        var dateCell = document.createElement("td");
-        testCell.scope = "row";
-        testCell.textContent = item.label;
-        valueCell.className = "result-value";
-        valueCell.textContent = quantityText(item.resource.valueQuantity);
-        dateCell.className = "result-date";
-        dateCell.textContent = formatDate(item.resource) || "—";
-        row.appendChild(testCell);
-        row.appendChild(valueCell);
+        var dateCell = document.createElement("th");
+        var hdlCell = document.createElement("td");
+        var ldlCell = document.createElement("td");
+        dateCell.scope = "row";
+        dateCell.textContent = dateKey === "undated" ? "Date not recorded" : new Date(dateKey + "T12:00:00").toLocaleDateString();
+        hdlCell.className = "result-value";
+        ldlCell.className = "result-value";
+        hdlCell.textContent = byDate[dateKey].hdl.map(function (item) { return quantityText(item.valueQuantity); }).join(", ") || "—";
+        ldlCell.textContent = byDate[dateKey].ldl.map(function (item) { return quantityText(item.valueQuantity); }).join(", ") || "—";
         row.appendChild(dateCell);
+        row.appendChild(hdlCell);
+        row.appendChild(ldlCell);
         tbody.appendChild(row);
       });
     }
