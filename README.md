@@ -105,12 +105,24 @@ To run the workflow:
 
 The workflow is manual-only. The observations are not added merely by opening the app or publishing the website. The script resolves Addie Tremblay in its configured FHIR simulator endpoint, then creates or updates and verifies the twelve observations for that Patient ID. To see those values in the app, select the matching Addie Tremblay patient record in the patient browser. Selecting a different Addie record or another patient will show that patient's data instead. The seeding workflow was not changed as part of the patient-picker update because its patient lookup and observation verification are already scoped to Addie's resolved Patient ID.
 
+## Patient summary and QR code
+
+When the signed-in patient matches Addie Tremblay (date of birth March 30, 1992), the patient record page displays a **Share patient summary** section. It includes a QR code that opens the readable patient summary, a direct link to that page, and a download link for the FHIR R4 IPS JSON document.
+
+The summary includes Addie's demographics and the twelve seeded observations: HDL, LDL, height, and weight values across three dates. Problem list, allergy, and medication sections are marked as not included in this summary; the document does not claim that the patient has no conditions, allergies, or medications.
+
+The QR code points to a public GitHub Pages URL. Anyone who scans or receives that link can view the page and download the JSON document. Only use this public sharing feature with the project's synthetic demonstration patient data. The summary files are static repository files and must be updated if the seeded values change.
+
+Files:
+- [Readable patient summary](https://hardincassie8.github.io/FHIR1988/ips-addie.html)
+- [FHIR R4 IPS document (JSON)](https://hardincassie8.github.io/FHIR1988/ips-addie.json)
+
 ## Repository files
 
 | File or folder | Purpose |
 | --- | --- |
-| `index.html` | Main patient record page. Completes the SMART authorization callback, reads the patient, retrieves observations, and renders the result tables. |
-| `launch.html` | Starts the SMART standalone patient sign-in and authorization flow. |
+| `index.html` | Main patient record page. Completes the SMART authorization callback, reads the patient, retrieves observations, renders the result tables, and shows the Addie summary QR code. |
+| `launch.html` | Starts the SMART standalone patient sign-in and authorization flow. |\n| `ips-addie.html` | Readable public patient summary page opened by the QR code. |\n| `ips-addie.json` | FHIR R4 IPS document containing the patient and summary observations. |
 | `health.html` | Simple static-hosting check to confirm that GitHub Pages is serving the repository. |
 | `scripts/seed-addie-observations.sh` | Creates or updates the synthetic height, weight, HDL, and LDL observations and verifies the results. |
 | `.github/workflows/seed-addie-observations.yml` | Manually triggered GitHub Actions workflow that runs the synthetic observation seeding script. |
