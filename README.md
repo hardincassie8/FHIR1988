@@ -32,10 +32,14 @@ The app reads the patient selected during the SMART authorization process. Obser
 ## How sign-in works
 
 1. Open the [patient sign-in page](https://hardincassie8.github.io/FHIR1988/launch.html).
-2. The app redirects to the SMART Health IT R4 sandbox.
-3. Select or sign in as a synthetic patient in the sandbox.
-4. After authorization, the sandbox redirects back to the app.
-5. The app uses the SMART authorization session to read the patient record and request observations.
+2. Select **Browse patients**. This opens the SMART Health IT patient browser in a separate window.
+3. Search the available sandbox patients and select the patient you want to use.
+4. Submit the selection in the patient browser. The sign-in page uses that patient's ID to start SMART authorization.
+5. If your browser blocks the patient browser window, allow popups for the app and try again.
+6. The SMART sandbox completes authorization and redirects back to `index.html`.
+7. The app restores the authorized connection and reads the selected patient's record and supported observations.
+
+The patient picker is intended to let you search the broader sandbox patient collection instead of relying on the sandbox sign-in dropdown, which only shows a limited set of patients. The app displays the record for the patient you selected; it does not display a list of all patients inside the patient-record page.
 
 The app uses the `fhirclient` JavaScript library from a CDN and the SMART standalone launch flow. The requested read scopes include:
 
@@ -54,7 +58,7 @@ The SMART settings below are configured in `launch.html`. In plain language, the
 
 | Setting or function | What it means | How this app uses it |
 | --- | --- | --- |
-| Launch type | The kind of SMART sign-in being started. | The app uses a standalone patient launch. The patient starts sign-in from this app and selects a synthetic patient in the sandbox. |
+| Launch type | The kind of SMART sign-in being started. | The app uses a standalone patient launch. The patient first chooses a record in the SMART Health IT patient browser, and the app starts authorization for that selected patient. |
 | Issuer (`iss`) | The address of the FHIR server that provides the records and SMART authorization service. | `launch.html` builds the SMART Health IT R4 simulator URL and passes it as `iss`. |
 | Client ID (`clientId`) | The public identifier for the application. It tells the SMART server which app is requesting access. It is not a password or client secret. | The configured value is `my_web_app`. |
 | Scopes (`scope`) | The permissions the app asks the patient to grant. | The app requests `openid`, `fhirUser`, `launch/patient`, and patient-level read access for Patient, Observation, AllergyIntolerance, Condition, MedicationRequest, and Immunization. |
@@ -64,13 +68,14 @@ The SMART settings below are configured in `launch.html`. In plain language, the
 
 ### What happens during sign-in
 
-1. The patient opens the app and selects **Sign in**.
-2. `launch.html` calls `FHIR.oauth2.authorize()` with the standalone launch settings.
-3. The browser goes to the SMART Health IT R4 sandbox, where the patient signs in and authorizes the requested access.
-4. The sandbox redirects the browser to `index.html` with the authorization response.
-5. `index.html` calls `FHIR.oauth2.ready()` to restore the authorized client.
-6. The app reads the Patient resource and uses the patient ID to search for the selected Observation codes.
-7. The app displays the patient demographics and the available results in its two tables.
+1. The patient opens the sign-in page and selects **Browse patients**.
+2. The patient browser opens in a separate window and allows the user to search for and select a sandbox patient.
+3. After the selection is submitted, `launch.html` receives the selected patient ID and builds the SMART sandbox issuer URL for that patient.
+4. `launch.html` calls `FHIR.oauth2.authorize()` with the issuer, client ID, scopes, and redirect URI.
+5. The SMART sandbox completes authorization and redirects the browser to `index.html`.
+6. `index.html` calls `FHIR.oauth2.ready()` to restore the authorized client.
+7. The app reads the Patient resource and uses that patient's ID to search for the supported Observation codes.
+8. The app displays the selected patient's demographics and available results in its two tables.
 
 ### Understanding the requested scopes
 
@@ -96,8 +101,9 @@ To run the workflow:
 2. Select **Reload synthetic Addie Tremblay observations**.
 3. Choose **Run workflow**.
 4. Open the run and confirm the seeding and verification steps succeed.
+5. Return to the app's [patient sign-in page](https://hardincassie8.github.io/FHIR1988/launch.html), select **Browse patients**, and choose the same Addie Tremblay record used by the workflow.
 
-The workflow is manual-only. The observations are not added merely by opening the app or publishing the website. They must be written successfully to the configured FHIR sandbox before the app can retrieve them. The workflow targets the configured SMART Health IT simulator endpoint; make sure the patient you select in the app is the same synthetic sandbox patient if you want to see these sample observations.
+The workflow is manual-only. The observations are not added merely by opening the app or publishing the website. The script resolves Addie Tremblay in its configured FHIR simulator endpoint, then creates or updates and verifies the twelve observations for that Patient ID. To see those values in the app, select the matching Addie Tremblay patient record in the patient browser. Selecting a different Addie record or another patient will show that patient's data instead. The seeding workflow was not changed as part of the patient-picker update because its patient lookup and observation verification are already scoped to Addie's resolved Patient ID.
 
 ## Repository files
 
