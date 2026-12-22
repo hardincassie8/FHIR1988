@@ -265,6 +265,11 @@
           "unit": "mg/dL",
           "system": "http://unitsofmeasure.org",
           "code": "mg/dL"
+        },
+        "meta": {
+          "profile": [
+            "http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-results-laboratory-pathology-uv-ips"
+          ]
         }
       }
     },
@@ -303,6 +308,11 @@
           "unit": "mg/dL",
           "system": "http://unitsofmeasure.org",
           "code": "mg/dL"
+        },
+        "meta": {
+          "profile": [
+            "http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-results-laboratory-pathology-uv-ips"
+          ]
         }
       }
     },
@@ -341,6 +351,11 @@
           "unit": "mg/dL",
           "system": "http://unitsofmeasure.org",
           "code": "mg/dL"
+        },
+        "meta": {
+          "profile": [
+            "http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-results-laboratory-pathology-uv-ips"
+          ]
         }
       }
     },
@@ -379,6 +394,11 @@
           "unit": "mg/dL",
           "system": "http://unitsofmeasure.org",
           "code": "mg/dL"
+        },
+        "meta": {
+          "profile": [
+            "http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-results-laboratory-pathology-uv-ips"
+          ]
         }
       }
     },
@@ -417,6 +437,11 @@
           "unit": "mg/dL",
           "system": "http://unitsofmeasure.org",
           "code": "mg/dL"
+        },
+        "meta": {
+          "profile": [
+            "http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-results-laboratory-pathology-uv-ips"
+          ]
         }
       }
     },
@@ -455,6 +480,11 @@
           "unit": "mg/dL",
           "system": "http://unitsofmeasure.org",
           "code": "mg/dL"
+        },
+        "meta": {
+          "profile": [
+            "http://hl7.org/fhir/uv/ips/StructureDefinition/Observation-results-laboratory-pathology-uv-ips"
+          ]
         }
       }
     },
@@ -493,6 +523,11 @@
           "unit": "cm",
           "system": "http://unitsofmeasure.org",
           "code": "cm"
+        },
+        "meta": {
+          "profile": [
+            "http://hl7.org/fhir/StructureDefinition/vitalsigns"
+          ]
         }
       }
     },
@@ -531,6 +566,11 @@
           "unit": "kg",
           "system": "http://unitsofmeasure.org",
           "code": "kg"
+        },
+        "meta": {
+          "profile": [
+            "http://hl7.org/fhir/StructureDefinition/vitalsigns"
+          ]
         }
       }
     },
@@ -569,6 +609,11 @@
           "unit": "cm",
           "system": "http://unitsofmeasure.org",
           "code": "cm"
+        },
+        "meta": {
+          "profile": [
+            "http://hl7.org/fhir/StructureDefinition/vitalsigns"
+          ]
         }
       }
     },
@@ -607,6 +652,11 @@
           "unit": "kg",
           "system": "http://unitsofmeasure.org",
           "code": "kg"
+        },
+        "meta": {
+          "profile": [
+            "http://hl7.org/fhir/StructureDefinition/vitalsigns"
+          ]
         }
       }
     },
@@ -645,6 +695,11 @@
           "unit": "cm",
           "system": "http://unitsofmeasure.org",
           "code": "cm"
+        },
+        "meta": {
+          "profile": [
+            "http://hl7.org/fhir/StructureDefinition/vitalsigns"
+          ]
         }
       }
     },
@@ -683,6 +738,11 @@
           "unit": "kg",
           "system": "http://unitsofmeasure.org",
           "code": "kg"
+        },
+        "meta": {
+          "profile": [
+            "http://hl7.org/fhir/StructureDefinition/vitalsigns"
+          ]
         }
       }
     }
