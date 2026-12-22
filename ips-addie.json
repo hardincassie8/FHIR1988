@@ -34,12 +34,12 @@
           ]
         },
         "subject": {
-          "reference": "Patient/addie-tremblay"
+          "reference": "urn:uuid:11111111-1111-4111-8111-111111111111"
         },
         "date": "2026-12-21T00:00:00Z",
         "author": [
           {
-            "reference": "Device/smart-patient-app"
+            "reference": "urn:uuid:22222222-2222-4222-8222-222222222222"
           }
         ],
         "title": "Patient Summary",
@@ -257,7 +257,7 @@
           "text": "Cholesterol in HDL"
         },
         "subject": {
-          "reference": "Patient/addie-tremblay"
+          "reference": "urn:uuid:11111111-1111-4111-8111-111111111111"
         },
         "effectiveDateTime": "2026-01-01T12:00:00Z",
         "valueQuantity": {
@@ -295,7 +295,7 @@
           "text": "Cholesterol in LDL"
         },
         "subject": {
-          "reference": "Patient/addie-tremblay"
+          "reference": "urn:uuid:11111111-1111-4111-8111-111111111111"
         },
         "effectiveDateTime": "2026-01-01T12:00:00Z",
         "valueQuantity": {
@@ -333,7 +333,7 @@
           "text": "Cholesterol in HDL"
         },
         "subject": {
-          "reference": "Patient/addie-tremblay"
+          "reference": "urn:uuid:11111111-1111-4111-8111-111111111111"
         },
         "effectiveDateTime": "2026-06-01T12:00:00Z",
         "valueQuantity": {
@@ -371,7 +371,7 @@
           "text": "Cholesterol in LDL"
         },
         "subject": {
-          "reference": "Patient/addie-tremblay"
+          "reference": "urn:uuid:11111111-1111-4111-8111-111111111111"
         },
         "effectiveDateTime": "2026-06-01T12:00:00Z",
         "valueQuantity": {
@@ -409,7 +409,7 @@
           "text": "Cholesterol in HDL"
         },
         "subject": {
-          "reference": "Patient/addie-tremblay"
+          "reference": "urn:uuid:11111111-1111-4111-8111-111111111111"
         },
         "effectiveDateTime": "2026-12-01T12:00:00Z",
         "valueQuantity": {
@@ -447,7 +447,7 @@
           "text": "Cholesterol in LDL"
         },
         "subject": {
-          "reference": "Patient/addie-tremblay"
+          "reference": "urn:uuid:11111111-1111-4111-8111-111111111111"
         },
         "effectiveDateTime": "2026-12-01T12:00:00Z",
         "valueQuantity": {
@@ -485,7 +485,7 @@
           "text": "Body height"
         },
         "subject": {
-          "reference": "Patient/addie-tremblay"
+          "reference": "urn:uuid:11111111-1111-4111-8111-111111111111"
         },
         "effectiveDateTime": "2026-01-01T12:00:00Z",
         "valueQuantity": {
@@ -523,7 +523,7 @@
           "text": "Body weight"
         },
         "subject": {
-          "reference": "Patient/addie-tremblay"
+          "reference": "urn:uuid:11111111-1111-4111-8111-111111111111"
         },
         "effectiveDateTime": "2026-01-01T12:00:00Z",
         "valueQuantity": {
@@ -561,7 +561,7 @@
           "text": "Body height"
         },
         "subject": {
-          "reference": "Patient/addie-tremblay"
+          "reference": "urn:uuid:11111111-1111-4111-8111-111111111111"
         },
         "effectiveDateTime": "2026-06-01T12:00:00Z",
         "valueQuantity": {
@@ -599,7 +599,7 @@
           "text": "Body weight"
         },
         "subject": {
-          "reference": "Patient/addie-tremblay"
+          "reference": "urn:uuid:11111111-1111-4111-8111-111111111111"
         },
         "effectiveDateTime": "2026-06-01T12:00:00Z",
         "valueQuantity": {
@@ -637,7 +637,7 @@
           "text": "Body height"
         },
         "subject": {
-          "reference": "Patient/addie-tremblay"
+          "reference": "urn:uuid:11111111-1111-4111-8111-111111111111"
         },
         "effectiveDateTime": "2026-12-01T12:00:00Z",
         "valueQuantity": {
@@ -675,7 +675,7 @@
           "text": "Body weight"
         },
         "subject": {
-          "reference": "Patient/addie-tremblay"
+          "reference": "urn:uuid:11111111-1111-4111-8111-111111111111"
         },
         "effectiveDateTime": "2026-12-01T12:00:00Z",
         "valueQuantity": {
