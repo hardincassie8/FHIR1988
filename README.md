@@ -132,6 +132,7 @@ Files:
 ## Technology and architecture
 
 - **Frontend:** HTML, CSS, and vanilla JavaScript.
+- **UI design:** Consistent typography, soft blue and green colors, accessible contrast, and responsive layouts for desktop and mobile devices.
 - **FHIR integration:** SMART on FHIR using the `fhirclient` JavaScript library.
 - **FHIR version:** R4.
 - **Hosting:** GitHub Pages.
