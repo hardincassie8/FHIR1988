@@ -11,9 +11,9 @@
 h1{font-size:clamp(1.7rem,5vw,2.2rem);line-height:1.2;margin:0 0 1rem}h2{font-size:1.2rem;margin:0 0 .75rem}
 .panel{background:#fff;border:1px solid #d7dee7;border-radius:.75rem;padding:1.2rem;margin-top:1rem}
 dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem 1rem;margin:0}dt{font-size:.9rem;color:#425466;font-weight:650}dd{margin:.15rem 0 0}
-table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:.7rem .5rem;border-bottom:1px solid #e1e6ed}th{color:#425466;font-size:.9rem}tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
+.table-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}table{width:100%;border-collapse:collapse;text-align:left;table-layout:fixed}th,td{padding:.7rem .45rem;border-bottom:1px solid #e1e6ed;vertical-align:middle;overflow-wrap:anywhere}th{color:#425466;font-size:.9rem;font-weight:650}th:first-child{width:22%}td{text-align:center;font-variant-numeric:tabular-nums}tbody th{font-weight:650}tbody tr:nth-child(even){background:#f7f9fb}tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
 a{color:#0759a5} .note{color:#425466;font-size:.9rem}
-@media(max-width:34rem){main{width:min(100% - 1.25rem,52rem);padding-top:1.25rem}.panel{padding:.9rem}dl{grid-template-columns:1fr}th,td{padding:.65rem .3rem}}
+@media(max-width:34rem){main{width:min(100% - 1rem,52rem);padding-top:1rem}.panel{padding:.8rem}dl{grid-template-columns:1fr;gap:.55rem}h1{font-size:1.65rem}h2{font-size:1.08rem}th,td{padding:.62rem .22rem;font-size:.76rem}thead th{font-size:.7rem}th:first-child{width:23%}td{white-space:normal}}
 </style>
 </head>
 <body><main>
@@ -21,11 +21,11 @@ a{color:#0759a5} .note{color:#425466;font-size:.9rem}
 <section class="panel" aria-labelledby="identity"><h2 id="identity">Patient information</h2>
 <dl><div><dt>Name</dt><dd>Addie Tremblay</dd></div><div><dt>Date of birth</dt><dd>March 30, 1992</dd></div></dl></section>
 <section class="panel" aria-labelledby="labs"><h2 id="labs">Laboratory Results</h2>
-<table><thead><tr><th scope="col">Test</th><th scope="col">January 1, 2026</th><th scope="col">June 1, 2026</th><th scope="col">December 1, 2026</th></tr></thead>
-<tbody><tr><th scope="row">HDL</th><td>35 mg/dL</td><td>38 mg/dL</td><td>40 mg/dL</td></tr><tr><th scope="row">LDL</th><td>145 mg/dL</td><td>138 mg/dL</td><td>130 mg/dL</td></tr></tbody></table></section>
+<div class="table-scroll" role="region" aria-label="Laboratory results table" tabindex="0"><table><thead><tr><th scope="col">Test</th><th scope="col">Jan 1, 2026</th><th scope="col">Jun 1, 2026</th><th scope="col">Dec 1, 2026</th></tr></thead>
+<tbody><tr><th scope="row">HDL</th><td>35 mg/dL</td><td>38 mg/dL</td><td>40 mg/dL</td></tr><tr><th scope="row">LDL</th><td>145 mg/dL</td><td>138 mg/dL</td><td>130 mg/dL</td></tr></tbody></table></div></section>
 <section class="panel" aria-labelledby="vitals"><h2 id="vitals">Height and Weight</h2>
-<table><thead><tr><th scope="col">Measurement</th><th scope="col">January 1, 2026</th><th scope="col">June 1, 2026</th><th scope="col">December 1, 2026</th></tr></thead>
-<tbody><tr><th scope="row">Height</th><td>165 cm</td><td>165 cm</td><td>165 cm</td></tr><tr><th scope="row">Weight</th><td>72 kg</td><td>70 kg</td><td>68 kg</td></tr></tbody></table></section>
+<div class="table-scroll" role="region" aria-label="Height and weight table" tabindex="0"><table><thead><tr><th scope="col">Measurement</th><th scope="col">January 1, 2026</th><th scope="col">June 1, 2026</th><th scope="col">December 1, 2026</th></tr></thead>
+<tbody><tr><th scope="row">Height</th><td>165 cm</td><td>165 cm</td><td>165 cm</td></tr><tr><th scope="row">Weight</th><td>72 kg</td><td>70 kg</td><td>68 kg</td></tr></tbody></table></div></section>
 <section class="panel"><h2>Other summary sections</h2><p>Problem list, allergies, and medication information were not included in this summary.</p></section>
 <section class="panel"><h2>FHIR document</h2><p><a href="./ips-addie.json" download="addie-tremblay-ips.json">Download the FHIR R4 IPS document (JSON)</a></p>
 <p class="note">This page presents the patient summary in a readable format. The linked JSON file contains the FHIR document.</p></section>
