@@ -76,21 +76,6 @@ The SMART settings below are configured in `launch.html`. In plain language, the
 
 The current scope request includes read permissions for Patient, Observation, AllergyIntolerance, Condition, MedicationRequest, and Immunization, in addition to the SMART/OIDC launch scopes. The current interface displays Patient demographics and selected Observation data only. A requested permission is not proof that the app currently retrieves or displays that resource type.
 
-## Credential submission preparation
-
-The credential submission instructions shown in the course FAQ ask you to prepare the following items before opening the submission form:
-
-| Submission item | What to prepare |
-| --- | --- |
-| Name and institutional email | Your full name as it should appear on the credential and your institutional `.edu` email address (or the equivalent accepted by your institution). |
-| Institution and program | The name of your institution and academic program. |
-| Deployed application link | A working link to the published app. Include the launcher or sandbox information, any required settings, and step-by-step launch instructions in this README. |
-| Repository link | A link to the source-code repository so reviewers can inspect the application and identify your implementation. |
-| README | Explain the app's purpose, launch instructions, FHIR resources, SMART workflow and settings, and your contribution. Annotated code or sequence diagrams can help reviewers understand the implementation. |
-| Recorded demonstration | Prepare a YouTube recording that is ideally 6–8 minutes and must not exceed 10 minutes. Show the app working and explain how it is implemented. Check that reviewers can both see and hear the recording. |
-
-Before submitting, verify that the deployed app link opens, the SMART sign-in flow works, the repository is accessible to reviewers, and the recording link can be viewed. Add your own name, institutional email, institution, and program to the credential submission form; those personal details are not included in this public project README.
-
 ## Synthetic sample observations
 
 This repository includes a manually triggered GitHub Actions workflow for loading example observations for the synthetic Addie Tremblay patient in the configured SMART Health IT sandbox.
