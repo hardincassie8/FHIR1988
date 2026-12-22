@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A secure patient-facing view of selected results from your health record.">
   <title>Patient record | SMART Patient App</title>
-  <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>\n  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root {
       color-scheme: light;
@@ -108,6 +108,18 @@
         </div>
       </section>
 
+      <section id="ips-share" aria-labelledby="ips-share-heading" hidden>
+        <div class="panel">
+          <h2 id="ips-share-heading">Share patient summary</h2>
+          <p>Open the patient summary or scan this QR code to view it on another device.</p>
+          <p><a href="./ips-addie.html" target="_blank" rel="noopener">Open patient summary</a> ·
+          <a href="./ips-addie.json" download="addie-tremblay-ips.json">Download FHIR IPS document (JSON)</a></p>
+          <div id="ips-qr" aria-label="QR code for the patient summary"></div>
+          <p class="result-date">The QR code opens the public patient summary page.</p>
+          <p id="ips-share-error" class="status error" role="alert" hidden></p>
+        </div>
+      </section>
+
       <p><a href="./" id="sign-out">Sign out</a></p>
     </section>
 
@@ -122,12 +134,29 @@
       document.getElementById("signed-out").hidden = true;
     }
 
+    // Show the public summary link only when the signed-in record matches Addie Tremblay.
+    function configureIpsSharing(patient) {
+      var name = formatName(patient).toLowerCase().replace(/\\s+/g, " ").trim();
+      var isAddie = name === "addie tremblay" && patient.birthDate === "1992-03-30";
+      var share = document.getElementById("ips-share");
+      share.hidden = !isAddie;
+      if (!isAddie) return;
+      var qrTarget = location.origin + location.pathname.replace(/[^/]*$/, "") + "ips-addie.html";
+      var qrNode = document.getElementById("ips-qr");
+      if (window.QRCode) {
+        new QRCode(qrNode, { text: qrTarget, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+      } else {
+        document.getElementById("ips-share-error").hidden = false;
+        document.getElementById("ips-share-error").textContent = "The QR code library could not load. Use the patient summary link above instead.";
+      }
+    }
+
     // Waits for the authorized SMART client, reads the signed-in Patient, then requests that patient's observations.
     // The patient read uses the Patient resource fields name, gender, and birthDate; the page shows identity before results load.
     FHIR.oauth2.ready()
       .then(function (client) {
         return client.patient.read().then(function (patient) {
-          showPatient(patient);
+          showPatient(patient);\n          configureIpsSharing(patient);
           document.getElementById("signed-out").hidden = true;
           document.getElementById("record").hidden = false;
           document.getElementById("loading").hidden = false;
