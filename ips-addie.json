@@ -191,7 +191,11 @@
               }
             ]
           }
-        ]
+        ],
+        "text": {
+          "status": "generated",
+          "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p>Patient: Addie Tremblay</p><p>Gender: Female</p><p>Date of birth: March 30, 1992</p><p>Age: 34 years as of December 21, 2026. Age is calculated from the date of birth and document date.</p></div>"
+        }
       }
     },
     {
@@ -213,7 +217,8 @@
             "family": "Tremblay"
           }
         ],
-        "birthDate": "1992-03-30"
+        "birthDate": "1992-03-30",
+        "gender": "female"
       }
     },
     {
