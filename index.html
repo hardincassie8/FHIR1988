@@ -136,7 +136,7 @@
 
     // Show the public summary link only when the signed-in record matches Addie Tremblay.
     function configureIpsSharing(patient) {
-      var name = formatName(patient).toLowerCase().replace(/\\s+/g, " ").trim();
+      var name = formatName(patient).toLowerCase().replace(/\s+/g, " ").trim();
       var isAddie = name === "addie tremblay" && patient.birthDate === "1992-03-30";
       var share = document.getElementById("ips-share");
       share.hidden = !isAddie;
