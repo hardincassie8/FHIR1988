@@ -156,7 +156,8 @@
     FHIR.oauth2.ready()
       .then(function (client) {
         return client.patient.read().then(function (patient) {
-          showPatient(patient);\n          configureIpsSharing(patient);
+          showPatient(patient);
+          configureIpsSharing(patient);
           document.getElementById("signed-out").hidden = true;
           document.getElementById("record").hidden = false;
           document.getElementById("loading").hidden = false;
