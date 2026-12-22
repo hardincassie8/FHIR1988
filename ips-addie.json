@@ -1,0 +1,690 @@
+{
+  "resourceType": "Bundle",
+  "id": "addie-tremblay-ips",
+  "meta": {
+    "profile": [
+      "http://hl7.org/fhir/uv/ips/StructureDefinition/Bundle-uv-ips"
+    ]
+  },
+  "identifier": {
+    "system": "urn:ietf:rfc:3986",
+    "value": "urn:uuid:33333333-3333-4333-8333-333333333333"
+  },
+  "type": "document",
+  "timestamp": "2026-12-21T00:00:00Z",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:44444444-4444-4444-8444-444444444444",
+      "resource": {
+        "resourceType": "Composition",
+        "id": "addie-ips-composition",
+        "meta": {
+          "profile": [
+            "http://hl7.org/fhir/uv/ips/StructureDefinition/Composition-uv-ips"
+          ]
+        },
+        "status": "final",
+        "type": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "60591-5",
+              "display": "Patient summary Document"
+            }
+          ]
+        },
+        "subject": {
+          "reference": "Patient/addie-tremblay"
+        },
+        "date": "2026-12-21T00:00:00Z",
+        "author": [
+          {
+            "reference": "Device/smart-patient-app"
+          }
+        ],
+        "title": "Patient Summary",
+        "section": [
+          {
+            "title": "Problem List",
+            "code": {
+              "coding": [
+                {
+                  "system": "http://loinc.org",
+                  "code": "11450-4",
+                  "text": "Problem List"
+                }
+              ]
+            },
+            "text": {
+              "status": "generated",
+              "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\">Information was not included in this summary.</div>"
+            },
+            "emptyReason": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/list-empty-reason",
+                  "code": "notasked",
+                  "display": "Not Asked"
+                }
+              ]
+            }
+          },
+          {
+            "title": "Allergies and Intolerances",
+            "code": {
+              "coding": [
+                {
+                  "system": "http://loinc.org",
+                  "code": "48765-2",
+                  "text": "Allergies and Intolerances"
+                }
+              ]
+            },
+            "text": {
+              "status": "generated",
+              "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\">Information was not included in this summary.</div>"
+            },
+            "emptyReason": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/list-empty-reason",
+                  "code": "notasked",
+                  "display": "Not Asked"
+                }
+              ]
+            }
+          },
+          {
+            "title": "Medication Summary",
+            "code": {
+              "coding": [
+                {
+                  "system": "http://loinc.org",
+                  "code": "10160-0",
+                  "text": "Medication Summary"
+                }
+              ]
+            },
+            "text": {
+              "status": "generated",
+              "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\">Information was not included in this summary.</div>"
+            },
+            "emptyReason": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/list-empty-reason",
+                  "code": "notasked",
+                  "display": "Not Asked"
+                }
+              ]
+            }
+          },
+          {
+            "title": "Diagnostic Results",
+            "code": {
+              "coding": [
+                {
+                  "system": "http://loinc.org",
+                  "code": "30954-2",
+                  "display": "Relevant diagnostic tests/laboratory data"
+                }
+              ]
+            },
+            "text": {
+              "status": "generated",
+              "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\">HDL and LDL laboratory results are listed in this section.</div>"
+            },
+            "entry": [
+              {
+                "reference": "urn:uuid:addie-observation-1"
+              },
+              {
+                "reference": "urn:uuid:addie-observation-2"
+              },
+              {
+                "reference": "urn:uuid:addie-observation-3"
+              },
+              {
+                "reference": "urn:uuid:addie-observation-4"
+              },
+              {
+                "reference": "urn:uuid:addie-observation-5"
+              },
+              {
+                "reference": "urn:uuid:addie-observation-6"
+              }
+            ]
+          },
+          {
+            "title": "Vital Signs",
+            "code": {
+              "coding": [
+                {
+                  "system": "http://loinc.org",
+                  "code": "8716-3",
+                  "display": "Vital signs"
+                }
+              ]
+            },
+            "text": {
+              "status": "generated",
+              "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\">Height and weight measurements are listed in this section.</div>"
+            },
+            "entry": [
+              {
+                "reference": "urn:uuid:addie-observation-7"
+              },
+              {
+                "reference": "urn:uuid:addie-observation-8"
+              },
+              {
+                "reference": "urn:uuid:addie-observation-9"
+              },
+              {
+                "reference": "urn:uuid:addie-observation-10"
+              },
+              {
+                "reference": "urn:uuid:addie-observation-11"
+              },
+              {
+                "reference": "urn:uuid:addie-observation-12"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:11111111-1111-4111-8111-111111111111",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "addie-tremblay",
+        "meta": {
+          "profile": [
+            "http://hl7.org/fhir/uv/ips/StructureDefinition/Patient-uv-ips"
+          ]
+        },
+        "name": [
+          {
+            "use": "official",
+            "given": [
+              "Addie"
+            ],
+            "family": "Tremblay"
+          }
+        ],
+        "birthDate": "1992-03-30"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:22222222-2222-4222-8222-222222222222",
+      "resource": {
+        "resourceType": "Device",
+        "id": "smart-patient-app",
+        "status": "active",
+        "deviceName": [
+          {
+            "name": "SMART Patient App",
+            "type": "user-friendly-name"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:addie-observation-1",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "addie-observation-1",
+        "status": "final",
+        "category": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                "code": "laboratory"
+              }
+            ]
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "2085-9",
+              "display": "Cholesterol in HDL"
+            }
+          ],
+          "text": "Cholesterol in HDL"
+        },
+        "subject": {
+          "reference": "Patient/addie-tremblay"
+        },
+        "effectiveDateTime": "2026-01-01T12:00:00Z",
+        "valueQuantity": {
+          "value": 35,
+          "unit": "mg/dL",
+          "system": "http://unitsofmeasure.org",
+          "code": "mg/dL"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:addie-observation-2",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "addie-observation-2",
+        "status": "final",
+        "category": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                "code": "laboratory"
+              }
+            ]
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "13457-7",
+              "display": "Cholesterol in LDL"
+            }
+          ],
+          "text": "Cholesterol in LDL"
+        },
+        "subject": {
+          "reference": "Patient/addie-tremblay"
+        },
+        "effectiveDateTime": "2026-01-01T12:00:00Z",
+        "valueQuantity": {
+          "value": 145,
+          "unit": "mg/dL",
+          "system": "http://unitsofmeasure.org",
+          "code": "mg/dL"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:addie-observation-3",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "addie-observation-3",
+        "status": "final",
+        "category": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                "code": "laboratory"
+              }
+            ]
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "2085-9",
+              "display": "Cholesterol in HDL"
+            }
+          ],
+          "text": "Cholesterol in HDL"
+        },
+        "subject": {
+          "reference": "Patient/addie-tremblay"
+        },
+        "effectiveDateTime": "2026-06-01T12:00:00Z",
+        "valueQuantity": {
+          "value": 38,
+          "unit": "mg/dL",
+          "system": "http://unitsofmeasure.org",
+          "code": "mg/dL"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:addie-observation-4",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "addie-observation-4",
+        "status": "final",
+        "category": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                "code": "laboratory"
+              }
+            ]
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "13457-7",
+              "display": "Cholesterol in LDL"
+            }
+          ],
+          "text": "Cholesterol in LDL"
+        },
+        "subject": {
+          "reference": "Patient/addie-tremblay"
+        },
+        "effectiveDateTime": "2026-06-01T12:00:00Z",
+        "valueQuantity": {
+          "value": 138,
+          "unit": "mg/dL",
+          "system": "http://unitsofmeasure.org",
+          "code": "mg/dL"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:addie-observation-5",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "addie-observation-5",
+        "status": "final",
+        "category": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                "code": "laboratory"
+              }
+            ]
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "2085-9",
+              "display": "Cholesterol in HDL"
+            }
+          ],
+          "text": "Cholesterol in HDL"
+        },
+        "subject": {
+          "reference": "Patient/addie-tremblay"
+        },
+        "effectiveDateTime": "2026-12-01T12:00:00Z",
+        "valueQuantity": {
+          "value": 40,
+          "unit": "mg/dL",
+          "system": "http://unitsofmeasure.org",
+          "code": "mg/dL"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:addie-observation-6",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "addie-observation-6",
+        "status": "final",
+        "category": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                "code": "laboratory"
+              }
+            ]
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "13457-7",
+              "display": "Cholesterol in LDL"
+            }
+          ],
+          "text": "Cholesterol in LDL"
+        },
+        "subject": {
+          "reference": "Patient/addie-tremblay"
+        },
+        "effectiveDateTime": "2026-12-01T12:00:00Z",
+        "valueQuantity": {
+          "value": 130,
+          "unit": "mg/dL",
+          "system": "http://unitsofmeasure.org",
+          "code": "mg/dL"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:addie-observation-7",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "addie-observation-7",
+        "status": "final",
+        "category": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                "code": "vital-signs"
+              }
+            ]
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "8302-2",
+              "display": "Body height"
+            }
+          ],
+          "text": "Body height"
+        },
+        "subject": {
+          "reference": "Patient/addie-tremblay"
+        },
+        "effectiveDateTime": "2026-01-01T12:00:00Z",
+        "valueQuantity": {
+          "value": 165,
+          "unit": "cm",
+          "system": "http://unitsofmeasure.org",
+          "code": "cm"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:addie-observation-8",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "addie-observation-8",
+        "status": "final",
+        "category": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                "code": "vital-signs"
+              }
+            ]
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "29463-7",
+              "display": "Body weight"
+            }
+          ],
+          "text": "Body weight"
+        },
+        "subject": {
+          "reference": "Patient/addie-tremblay"
+        },
+        "effectiveDateTime": "2026-01-01T12:00:00Z",
+        "valueQuantity": {
+          "value": 72,
+          "unit": "kg",
+          "system": "http://unitsofmeasure.org",
+          "code": "kg"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:addie-observation-9",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "addie-observation-9",
+        "status": "final",
+        "category": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                "code": "vital-signs"
+              }
+            ]
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "8302-2",
+              "display": "Body height"
+            }
+          ],
+          "text": "Body height"
+        },
+        "subject": {
+          "reference": "Patient/addie-tremblay"
+        },
+        "effectiveDateTime": "2026-06-01T12:00:00Z",
+        "valueQuantity": {
+          "value": 165,
+          "unit": "cm",
+          "system": "http://unitsofmeasure.org",
+          "code": "cm"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:addie-observation-10",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "addie-observation-10",
+        "status": "final",
+        "category": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                "code": "vital-signs"
+              }
+            ]
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "29463-7",
+              "display": "Body weight"
+            }
+          ],
+          "text": "Body weight"
+        },
+        "subject": {
+          "reference": "Patient/addie-tremblay"
+        },
+        "effectiveDateTime": "2026-06-01T12:00:00Z",
+        "valueQuantity": {
+          "value": 70,
+          "unit": "kg",
+          "system": "http://unitsofmeasure.org",
+          "code": "kg"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:addie-observation-11",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "addie-observation-11",
+        "status": "final",
+        "category": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                "code": "vital-signs"
+              }
+            ]
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "8302-2",
+              "display": "Body height"
+            }
+          ],
+          "text": "Body height"
+        },
+        "subject": {
+          "reference": "Patient/addie-tremblay"
+        },
+        "effectiveDateTime": "2026-12-01T12:00:00Z",
+        "valueQuantity": {
+          "value": 165,
+          "unit": "cm",
+          "system": "http://unitsofmeasure.org",
+          "code": "cm"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:addie-observation-12",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "addie-observation-12",
+        "status": "final",
+        "category": [
+          {
+            "coding": [
+              {
+                "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                "code": "vital-signs"
+              }
+            ]
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "29463-7",
+              "display": "Body weight"
+            }
+          ],
+          "text": "Body weight"
+        },
+        "subject": {
+          "reference": "Patient/addie-tremblay"
+        },
+        "effectiveDateTime": "2026-12-01T12:00:00Z",
+        "valueQuantity": {
+          "value": 68,
+          "unit": "kg",
+          "system": "http://unitsofmeasure.org",
+          "code": "kg"
+        }
+      }
+    }
+  ]
+}
