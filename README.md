@@ -81,6 +81,16 @@ The SMART settings below are configured in `launch.html`. In plain language, the
 
 The current scope request includes read permissions for Patient, Observation, AllergyIntolerance, Condition, MedicationRequest, and Immunization, in addition to the SMART/OIDC launch scopes. The current interface displays Patient demographics and selected Observation data only. A requested permission is not proof that the app currently retrieves or displays that resource type.
 
+## Security and privacy
+
+This repository is public, so credentials and private patient information must never be committed to it.
+
+- **No passwords or access tokens in the repository:** The app does not include a patient's password, SMART access token, or other login credentials in its source files. The patient signs in through the SMART Health IT authorization service. The app uses the authorized SMART client to make permitted FHIR requests; it does not ask the patient to put a password or token into the repository.
+- **SMART access tokens:** After authorization, the `fhirclient` library manages the authorized session and supplies the access token when the app makes requests to the FHIR server. The token is used for those authorized requests; it must not be copied into source code, README examples, screenshots, or commits.
+- **GitHub Actions secret:** The optional `FHIR_BEARER_TOKEN` value used by the manual observation-seeding workflow is read from the GitHub Actions repository secret named `FHIR_BEARER_TOKEN`. It is passed to the workflow as an environment variable and is not written into the workflow file or shell script. The seeding script supports an empty value when the configured sandbox endpoint does not require a bearer token. If a token is needed, add it under the repository's **Settings → Secrets and variables → Actions**. Never put the token directly in a workflow file or commit it to the repository.
+- **Use demonstration data only:** Do not enter, upload, seed, or share real patient information in this public project. The Addie Tremblay record and its observations are synthetic demonstration data.
+- **Not a production medical record system:** This app is an educational demonstration. It has no custom backend, production identity management, or production security controls, and it is not designed or approved for storing, sharing, or making clinical decisions from real patient information.
+
 ## Synthetic sample observations
 
 This repository includes a manually triggered GitHub Actions workflow for loading example observations for the synthetic Addie Tremblay patient in the configured SMART Health IT sandbox.
