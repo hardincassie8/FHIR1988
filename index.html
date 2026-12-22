@@ -38,13 +38,26 @@
     a { color: #0759a5; text-underline-offset: .15em; }
     a:focus-visible, button:focus-visible { outline: 3px solid #1769aa; outline-offset: 3px; }
     .signed-out-links { padding-left: 1.25rem; }
+    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .results-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+    .results-table th, .results-table td { padding: .7rem .5rem; overflow-wrap: anywhere; }
+    .results-table th:first-child, .results-table td:first-child { width: 23%; text-align: left; }
+    .results-table thead th:not(:first-child), .results-table td:not(:first-child) { text-align: center; }
+    .results-table thead th { line-height: 1.3; }
+    .results-table .result-value { font-variant-numeric: tabular-nums; }
+    .results-table tbody th[scope="row"] { font-weight: 650; }
+    .results-table tbody tr:nth-child(even) { background: #f7f9fb; }
+    .results-table tbody tr:last-child th, .results-table tbody tr:last-child td { border-bottom: 0; }
     [hidden] { display: none !important; }
     @media (max-width: 34rem) {
       main { width: min(100% - 1.25rem, 48rem); padding-top: 1.25rem; }
       .panel { padding: .9rem; }
       .identity { grid-template-columns: 1fr; gap: .7rem; }
       th, td { padding: .75rem .35rem; }
-      .results-table th:first-child { width: 34%; }
+      .results-table th, .results-table td { padding: .6rem .25rem; font-size: .78rem; }
+      .results-table th:first-child, .results-table td:first-child { width: 25%; }
+      .results-table thead th { font-size: .72rem; }
+      .results-table .result-value { overflow-wrap: anywhere; }
     }
   </style>
 </head>
