@@ -161,9 +161,9 @@ The workflow is manual-only. Run it again if you intentionally need to create a 
 
 ### Sharing and privacy
 
-The complete viewer URL and QR code contain the decryption key. The complete URL is stored in the Cloudflare Worker secret `SHL_VIEWER_URL`; it is not stored in a public GitHub file. The signed-in app requests it only after the Worker verifies the SMART bearer token and Addie patient identity. Anyone who obtains the QR code or complete viewer URL can open and decrypt this demonstration IPS. FHIRfly stores the encrypted content, not the decryption key. Do not publish decrypted IPS JSON or real patient information. Only use this public sharing setup with the project's synthetic demonstration data.
+The complete viewer URL and QR code contain the decryption key. The complete URL is stored in the Cloudflare Worker secret `SHL_VIEWER_URL`; it is not stored in a public GitHub file. The signed-in app requests it only after the Worker verifies the SMART bearer token and Addie patient identity. Anyone who obtains the QR code or complete viewer URL can open and decrypt this demonstration IPS. The R2 bucket stores only the encrypted content, not the decryption key. Do not publish decrypted IPS JSON or real patient information. Only use this public sharing setup with the project's synthetic demonstration data.
 
-The custom viewer reads the SMART Health Link payload from the URL fragment and performs AES-256-GCM decryption locally in the browser. The decryption key is never sent to Cloudflare, FHIRfly, or GitHub Pages.
+The custom viewer reads the SMART Health Link payload from the URL fragment and performs AES-256-GCM decryption locally in the browser. The decryption key is never sent to the Cloudflare Worker or GitHub Pages.
 
 Other versions of the summary:
 
@@ -225,6 +225,6 @@ Because this is a static application, there is no package installation or build 
 - This project is a learning and demonstration application. It is not intended for clinical use.
 - The app depends on the SMART Health IT sandbox and its availability, test data, and authorization behavior.
 - The app displays only the patient information and observation types described above; it is not a complete medical record viewer.
-- The application has no custom backend or database. It reads data from the authorized FHIR server in the browser.
+- The patient-record interface is a static client-side application. A separate Cloudflare Worker supports secure sharing, with encrypted SHL objects stored in R2.
 - Synthetic sample values are for demonstration only and should not be interpreted as actual health information.
 - Do not use real patient information or credentials in this public demonstration repository.
