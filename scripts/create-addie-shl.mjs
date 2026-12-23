@@ -173,6 +173,7 @@ async function verifyBrowserViewer(shlink, deepLink) {
           fileCount: Array.isArray(manifest?.files) ? manifest.files.length : 0,
           hasFileLocation: Array.isArray(manifest?.files) && manifest.files.some((file) => typeof file.location === "string"),
           hasEmbeddedFile: Array.isArray(manifest?.files) && manifest.files.some((file) => typeof file.embedded === "string"),
+          locations: Array.isArray(manifest?.files) ? manifest.files.filter((file) => typeof file.location === "string").map((file) => file.location) : [],
         };
       } catch (error) {
         return { ok: false, browserFetchError: error.name || "FetchError" };
@@ -180,7 +181,26 @@ async function verifyBrowserViewer(shlink, deepLink) {
     }, decoded.url);
 
     if (!manifestCheck.ok || !manifestCheck.contentType?.toLowerCase().includes("json") || manifestCheck.fileCount < 1) {
-      throw new Error(`Browser manifest check failed: ${JSON.stringify(manifestCheck)}. This may indicate a CORS/preflight or endpoint response problem.`);
+      throw new Error(`Browser manifest check failed: ${JSON.stringify({ ...manifestCheck, locations: undefined })}. This may indicate a CORS/preflight or endpoint response problem.`);
+    }
+
+    if (manifestCheck.locations.length) {
+      const contentChecks = await page.evaluate(async (locations) => Promise.all(locations.map(async (location) => {
+        try {
+          const response = await fetch(location, { method: "GET", headers: { "Accept": "application/jose" } });
+          return {
+            ok: response.ok,
+            status: response.status,
+            contentType: response.headers.get("content-type") || "not provided",
+          };
+        } catch (error) {
+          return { ok: false, browserFetchError: error.name || "FetchError" };
+        }
+      })), manifestCheck.locations);
+      const failedContent = contentChecks.find((check) => !check.ok || !check.contentType.toLowerCase().includes("jose"));
+      if (failedContent) {
+        throw new Error(`Browser encrypted-content check failed: ${JSON.stringify(failedContent)}. This may indicate a content-endpoint CORS or response-header problem.`);
+      }
     }
 
     // Open the exact deep link in the actual FHIRfly viewer. This checks the
