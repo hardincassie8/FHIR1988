@@ -1,4 +1,7 @@
 {
-  "status": "not-generated",
-  "message": "Run the Create Addie SMART Health Link workflow after adding the FHIRFLY_API_KEY repository secret."
+  "viewerUrl": "https://fhirfly.io/shl/viewer#shlink:/eyJ1cmwiOiJodHRwczovL2FwaS5maGlyZmx5LmlvL3B1YmxpYy9zaGwvM2hLSGdva3ZEdV8wQXlmdmY0UXlxU3I5THJKNk9MaDY4R2k1VFRyb0xjQSIsImtleSI6IlRxUThDVnNrOFpPYkhOVjJiampwdzNjdVVrTUU5UDdrZ1NnN0hyS1NCbFEiLCJmbGFnIjoiTCIsInYiOjEsImxhYmVsIjoiQWRkaWUgVHJlbWJsYXkgLSBJbnRlcm5hdGlvbmFsIFBhdGllbnQgU3VtbWFyeSJ9",
+  "label": "Addie Tremblay - International Patient Summary",
+  "createdAt": "2026-12-23T15:51:45.986Z",
+  "expires": "No expiration",
+  "viewer": "FHIRfly browser-based SMART Health Link viewer"
 }
