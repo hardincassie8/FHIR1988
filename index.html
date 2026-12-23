@@ -155,7 +155,7 @@
     // Show the encrypted SHL only when the signed-in record matches Addie Tremblay.
     // The generated viewer URL is published by the manual GitHub Actions workflow.
     function configureIpsSharing(patient) {
-      var name = formatName(patient).toLowerCase().replace(/\\s+/g, " ").trim();
+      var name = formatName(patient).toLowerCase().replace(/\s+/g, " ").trim();
       var isAddie = name === "addie tremblay" && patient.birthDate === "1992-03-30";
       var share = document.getElementById("ips-share");
       share.hidden = !isAddie;
