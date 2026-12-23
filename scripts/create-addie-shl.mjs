@@ -230,6 +230,31 @@ async function verifyBrowserViewer(shlink, deepLink) {
     // exercise the viewer's initial deep-link parsing path.
     const viewerPage = await browser.newPage();
     captureBrowserErrors(viewerPage);
+    const viewerNetworkDiagnostics = [];
+    viewerPage.on("response", async (response) => {
+      const request = response.request();
+      if (!["fetch", "xhr"].includes(request.resourceType())) return;
+      const headers = response.headers();
+      const contentType = headers["content-type"] || "not provided";
+      const diagnostic = {
+        method: request.method(),
+        host: (() => { try { return new URL(response.url()).hostname; } catch { return "unknown host"; } })(),
+        status: response.status(),
+        contentType,
+      };
+      try {
+        const body = await response.text();
+        if (body.trimStart().startsWith("<")) {
+          diagnostic.bodyStartsWithHtml = true;
+          diagnostic.bodyPreview = safeDiagnosticText(body.slice(0, 500));
+        }
+      } catch {
+        diagnostic.bodyRead = "unavailable";
+      }
+      if (response.status() >= 400 || diagnostic.bodyStartsWithHtml) {
+        viewerNetworkDiagnostics.push(diagnostic);
+      }
+    });
     await viewerPage.goto(deepLink, { waitUntil: "domcontentloaded", timeout: 45000 });
     const viewerBody = viewerPage.locator("body");
     let bodyText = "";
@@ -253,6 +278,7 @@ async function verifyBrowserViewer(shlink, deepLink) {
       console.error(`Page title: ${safeTitle}`);
       console.error(`Visible page text: ${safeBody}`);
       console.error(`Browser errors (${browserErrors.length} total): ${JSON.stringify(safeErrors)}`);
+      console.error(`Viewer fetch/XHR responses requiring inspection: ${JSON.stringify(viewerNetworkDiagnostics.slice(0, 12))}`);
       if (viewerFailure) {
         throw new Error("FHIRfly browser viewer displayed a retrieval/decryption error. See the sanitized page and browser diagnostics above.");
       }
