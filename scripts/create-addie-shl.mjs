@@ -72,7 +72,7 @@ async function verifyHostedShl(shlink) {
   }
 
   const jwe = await contentResponse.text();
-  if (!jwe.startsWith("ey") && jwe.split(".").length !== 5) {
+  if (jwe.split(".").length !== 5 || jwe.split(".")[1] !== "") {
     throw new Error("SHL verification failed: direct endpoint did not return a JWE compact serialization.");
   }
 
