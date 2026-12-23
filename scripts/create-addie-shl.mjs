@@ -78,9 +78,8 @@ async function verifyHostedShl(shlink) {
   return document;
 }
 
-const publicBundle = await verifyHostedShl(result.url);
-writeFileSync("ips-addie-public.json", JSON.stringify(publicBundle, null, 2) + "\n", { mode: 0o644 });
-const viewerUrl = "https://hardincassie8.github.io/FHIR1988/shl-viewer.html";
+await verifyHostedShl(result.url);
+const viewerUrl = `https://hardincassie8.github.io/FHIR1988/shl-viewer.html#${result.url}`;
 const output = {
   viewerUrl,
   label: "Addie Tremblay - International Patient Summary",
@@ -91,5 +90,5 @@ const output = {
 
 writeFileSync("shl-addie-link.json", JSON.stringify(output, null, 2) + "\n", { mode: 0o644 });
 console.log("Created and verified the encrypted SMART Health Link.");
-console.log("The public IPS file was generated for the GitHub Pages viewer.");
+console.log("The encrypted SHL link was saved for the QR viewer. No decrypted IPS file is published.");
 console.log("Viewer URL saved to shl-addie-link.json.");
