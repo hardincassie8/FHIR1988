@@ -85,7 +85,7 @@ The current scope request includes read permissions for Patient, Observation, Al
 
 The QR code is intended to carry a SMART Health Link that includes the decryption key in the URL fragment. The IPS should remain encrypted at rest and should be decrypted only in the recipient's browser after opening the QR link. Do not publish a decrypted IPS JSON file in this public repository.
 
-The current GitHub Pages viewer cannot yet retrieve the hosted FHIRfly manifest directly because the managed FHIRfly API blocks browser requests from this site's origin through CORS. A small CORS-enabled server-side proxy is required before the GitHub Pages viewer can securely retrieve the encrypted content and decrypt it in the browser. Until that proxy is configured, do not treat the QR viewer as operational.
+The GitHub Pages viewer uses a small Cloudflare Worker as a CORS-enabled relay to FHIRfly. The Worker forwards only the manifest request and encrypted-file download. It does not receive the decryption key, store the IPS, or decrypt the document. The browser reads the key from the QR link's URL fragment and decrypts the downloaded JWE locally. The Worker accepts requests only from this GitHub Pages site and only forwards requests to the FHIRfly API host.
 
 Only use synthetic demonstration information in this public repository. Do not publish real patient information.
 
@@ -127,7 +127,17 @@ The workflow is manual-only. The observations are not added merely by opening th
 
 When the signed-in patient matches Addie Tremblay (date of birth March 30, 1992), the patient record page displays a **Share patient summary** section. It includes a QR code and a direct link that open the encrypted IPS in this repository's browser-based SMART Health Link viewer. The readable summary and original FHIR R4 IPS JSON remain available as separate links.
 
-The SMART Health Link is created from the existing `ips-addie.json` document. The workflow does not rebuild or change the IPS contents. FHIRfly encrypts the Bundle before uploading it to its hosted storage. The QR code encodes an HTTPS deep link to `shl-viewer.html` on this GitHub Pages site. That page retrieves the encrypted file from FHIRfly and decrypts it locally in the recipient's browser using the key in the URL fragment. The decryption key is not sent to the GitHub Pages server. A recipient can scan the QR code with a phone camera and view the IPS without signing in or installing a separate app. The link uses direct retrieval mode (SHL flag `U`), without a passcode and with no expiration for this demonstration. Direct retrieval avoids the manifest `POST` request.
+The SMART Health Link is created from the existing `ips-addie.json` document. The workflow does not rebuild or change the IPS contents. FHIRfly encrypts the Bundle before uploading it to its hosted storage. The QR code encodes an HTTPS deep link to `shl-viewer.html` on this GitHub Pages site. That page retrieves the encrypted file from FHIRfly and decrypts it locally in the recipient's browser using the key in the URL fragment. The decryption key is not sent to the GitHub Pages server. A recipient can scan the QR code with a phone camera and view the IPS without signing in or installing a separate app. The link uses manifest mode (SHL flag `L`), without a passcode and with no expiration for this demonstration. The viewer sends the manifest `POST` through the Cloudflare Worker, then retrieves the encrypted file through the same relay.
+
+### One-time Cloudflare Worker setup
+
+1. Create a free account at [Cloudflare](https://dash.cloudflare.com/sign-up).
+2. In the Cloudflare dashboard, open **Workers & Pages** and choose **Create application → Create Worker**.
+3. Name the Worker (for example, `fhir1988-shl-proxy`) and deploy the starter Worker.
+4. Open **Edit code**, replace the starter code with the contents of [`cloudflare-worker.js`](./cloudflare-worker.js), and deploy.
+5. Copy the Worker URL. The viewer's `PROXY_BASE_URL` setting must be updated to that exact URL before QR scanning will work.
+
+The Worker is a relay only. It allows this GitHub Pages origin, forwards only to `api.fhirfly.io`, and never receives the SHL decryption key. Do not add the FHIRfly API key to the Worker; it is not needed to retrieve a public SHL manifest.
 
 ### One-time FHIRfly setup
 
@@ -149,9 +159,9 @@ The workflow is manual-only. Run it again if you intentionally need to create a 
 
 ### Sharing and privacy
 
-The complete viewer URL and QR code contain the decryption key. The generated `shl-addie-link.json` file is intentionally published in this public repository so the app can display the QR code. Anyone who obtains the QR code or viewer URL can open and decrypt this demonstration IPS. FHIRfly stores the encrypted content, not the decryption key. Only use this public sharing setup with the project's synthetic demonstration data. Do not use real patient information.
+The complete viewer URL and QR code contain the decryption key. The generated `shl-addie-link.json` file is published in this public repository so the signed-in app can display the QR code. Anyone who obtains the QR code or complete viewer URL can open and decrypt this demonstration IPS. FHIRfly stores the encrypted content, not the decryption key. Do not publish decrypted IPS JSON or real patient information. Only use this public sharing setup with the project's synthetic demonstration data. Do not use real patient information.
 
-The custom viewer uses the SMART Health Link payload and JWE format created by the FHIRfly SDK. It performs AES-GCM decryption locally in the browser and does not send the key to FHIRfly or GitHub Pages.
+The custom viewer reads the SMART Health Link payload from the URL fragment and performs AES-256-GCM decryption locally in the browser. The decryption key is never sent to Cloudflare, FHIRfly, or GitHub Pages.
 
 Other versions of the summary:
 - [Readable patient summary](https://hardincassie8.github.io/FHIR1988/ips-addie.html)
