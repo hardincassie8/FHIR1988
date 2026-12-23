@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { SHL } from "@fhirfly-io/shl";
+import { chromium } from "playwright";
 
 const apiKey = process.env.FHIRFLY_API_KEY;
 if (!apiKey) {
@@ -55,7 +56,7 @@ async function verifyHostedShl(shlink) {
     manifestResponse = await fetch(decoded.url, {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
-      body: JSON.stringify({}),
+      body: JSON.stringify({ recipient: "FHIR1988 demonstration recipient" }),
     });
   } catch (error) {
     throw new Error(`SHL verification failed: manifest request could not connect (${error.message}).`);
@@ -129,8 +130,79 @@ async function verifyHostedShl(shlink) {
 
 await verifyHostedShl(result.url);
 
-// FHIRfly documents this HTTPS deep-link format for opening the SHL in its browser viewer.
+// Test from a real Chromium browser whose origin is the FHIRfly viewer.
+// This exercises browser CORS/preflight behavior that Node's fetch does not enforce.
 const viewerUrl = `https://fhirfly.io/shl/viewer#${result.url}`;
+async function verifyBrowserViewer(shlink, deepLink) {
+  const decoded = SHL.decode(shlink);
+  const browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage();
+  const browserErrors = [];
+  page.on("pageerror", () => browserErrors.push("browser JavaScript error"));
+  page.on("console", (message) => {
+    if (message.type() === "error") browserErrors.push("browser console error");
+  });
+
+  try {
+    await page.goto("https://fhirfly.io/shl/viewer", {
+      waitUntil: "domcontentloaded",
+      timeout: 45000,
+    });
+
+    // A JSON POST from this origin causes Chromium to perform any required
+    // CORS preflight automatically. A CORS rejection is surfaced as fetch failure.
+    const manifestCheck = await page.evaluate(async (manifestUrl) => {
+      try {
+        const response = await fetch(manifestUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+          },
+          body: JSON.stringify({ recipient: "FHIR1988 demonstration recipient" }),
+        });
+        const contentType = response.headers.get("content-type") || "not provided";
+        const text = await response.text();
+        let manifest = null;
+        try { manifest = JSON.parse(text); } catch {}
+        return {
+          ok: response.ok,
+          status: response.status,
+          contentType,
+          startsWithHtml: /^\\s*<!doctype html|^\\s*<html/i.test(text),
+          fileCount: Array.isArray(manifest?.files) ? manifest.files.length : 0,
+          hasFileLocation: Array.isArray(manifest?.files) && manifest.files.some((file) => typeof file.location === "string"),
+          hasEmbeddedFile: Array.isArray(manifest?.files) && manifest.files.some((file) => typeof file.embedded === "string"),
+        };
+      } catch (error) {
+        return { ok: false, browserFetchError: error.name || "FetchError" };
+      }
+    }, decoded.url);
+
+    if (!manifestCheck.ok || !manifestCheck.contentType?.toLowerCase().includes("json") || manifestCheck.fileCount < 1) {
+      throw new Error(`Browser manifest check failed: ${JSON.stringify(manifestCheck)}. This may indicate a CORS/preflight or endpoint response problem.`);
+    }
+
+    // Open the exact deep link in the actual FHIRfly viewer. This checks the
+    // viewer's own parsing, manifest retrieval, content retrieval, and decryption.
+    await page.goto(deepLink, { waitUntil: "domcontentloaded", timeout: 45000 });
+    await page.waitForTimeout(10000);
+    const bodyText = await page.locator("body").innerText().catch(() => "");
+    const viewerFailure = /failed to retrieve|failed to decrypt|unexpected token|could not decrypt|unable to decrypt/i.test(bodyText);
+    if (viewerFailure) {
+      throw new Error("FHIRfly browser viewer displayed a retrieval/decryption error after the browser manifest request succeeded. Check the FHIRfly viewer's own network requests.");
+    }
+    if (browserErrors.length) {
+      console.log(`Browser diagnostics: ${browserErrors.length} browser console/runtime error(s) observed; message details omitted to avoid exposing link data.`);
+    }
+    console.log(`Browser verification passed: manifest HTTP ${manifestCheck.status}, Content-Type ${manifestCheck.contentType}, ${manifestCheck.fileCount} file(s); FHIRfly viewer did not display a known retrieval/decryption error.`);
+  } finally {
+    await browser.close();
+  }
+}
+
+await verifyBrowserViewer(result.url, viewerUrl);
+
 const output = {
   viewerUrl,
   label: "Addie Tremblay - International Patient Summary",
