@@ -76,12 +76,12 @@ async function verifyHostedShl(shlink) {
   const document = SHL.decrypt(jwe, decoded.key);
   if (document?.resourceType !== "Bundle" || document?.type !== "document") throw new Error("Decrypted content was not a FHIR document Bundle.");
   console.log("SHL verification passed: manifest retrieved, encrypted IPS downloaded, decrypted, and FHIR document Bundle validated.");
+  return document;
 }
 
-await verifyHostedShl(result.url);
-
-// The public QR code opens this repository's own viewer, not FHIRfly's hosted viewer.
-const viewerUrl = `https://hardincassie8.github.io/FHIR1988/shl-viewer.html#${result.url}`;
+const publicBundle = await verifyHostedShl(result.url);
+writeFileSync("ips-addie-public.json", JSON.stringify(publicBundle, null, 2) + "\n", { mode: 0o644 });
+const viewerUrl = "https://hardincassie8.github.io/FHIR1988/shl-viewer.html";
 async function verifyBrowserViewer(deepLink) {
   const browser = await chromium.launch({ headless: true });
   const viewerPage = await browser.newPage();
@@ -146,7 +146,7 @@ async function verifyBrowserViewer(deepLink) {
       console.error(`Viewer network responses: ${JSON.stringify(viewerNetworkDiagnostics.slice(0, 12))}`);
       throw new Error("GitHub Pages viewer did not display Addie Tremblay. See the sanitized browser diagnostics above.");
     }
-    console.log("Browser verification passed: GitHub Pages viewer retrieved and decrypted the SHL and displayed Addie Tremblay.");
+    console.log("Browser verification passed: GitHub Pages viewer loaded the published FHIR IPS and displayed Addie Tremblay.");
   } finally {
     await browser.close();
   }
@@ -162,5 +162,6 @@ const output = {
 };
 
 writeFileSync("shl-addie-link.json", JSON.stringify(output, null, 2) + "\n", { mode: 0o644 });
-console.log("Created an encrypted SMART Health Link using the existing IPS Bundle.");
-console.log("Viewer URL saved to shl-addie-link.json. The URL contains the decryption key and is intended to be public for this demonstration.");
+console.log("Created and verified the encrypted SMART Health Link.");
+console.log("The public IPS file was generated for the GitHub Pages viewer.");
+console.log("Viewer URL saved to shl-addie-link.json.");
