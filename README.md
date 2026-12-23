@@ -81,13 +81,13 @@ The SMART settings below are configured in `launch.html`. In plain language, the
 
 The current scope request includes read permissions for Patient, Observation, AllergyIntolerance, Condition, MedicationRequest, and Immunization, in addition to the SMART/OIDC launch scopes. The current interface displays Patient demographics and selected Observation data only. A requested permission is not proof that the app currently retrieves or displays that resource type.
 
-## Public patient summary QR viewer
+## QR-code access and privacy
 
-The repository also provides a QR-code viewer at [the Addie patient summary page](https://hardincassie8.github.io/FHIR1988/shl-viewer.html). The manually triggered SMART Health Link workflow creates and verifies an encrypted link with FHIRfly, retrieves and decrypts its IPS on the GitHub Actions server, and publishes the resulting FHIR document as ips-addie-public.json. The GitHub Pages viewer loads that file from the same website, so it does not depend on the FHIRfly browser CORS configuration.
+The QR code is intended to carry a SMART Health Link that includes the decryption key in the URL fragment. The IPS should remain encrypted at rest and should be decrypted only in the recipient's browser after opening the QR link. Do not publish a decrypted IPS JSON file in this public repository.
 
-**Important privacy limitation:** ips-addie-public.json is an unencrypted, publicly accessible file in this public repository. Anyone who has the file URL can read or download the patient summary without scanning the QR code. The QR viewer is therefore a public demonstration viewer, not an end-to-end encrypted SMART Health Link experience. The encrypted FHIRfly link is still created and checked by the workflow, but the public browser page displays the separate static copy. Only use synthetic demonstration information in this repository. Do not publish real patient information.
+The current GitHub Pages viewer cannot yet retrieve the hosted FHIRfly manifest directly because the managed FHIRfly API blocks browser requests from this site's origin through CORS. A small CORS-enabled server-side proxy is required before the GitHub Pages viewer can securely retrieve the encrypted content and decrypt it in the browser. Until that proxy is configured, do not treat the QR viewer as operational.
 
-To refresh the QR viewer after changing the IPS, run **Create Addie SMART Health Link** from the repository's Actions tab. The workflow updates the public IPS file and the viewer-link JSON.
+Only use synthetic demonstration information in this public repository. Do not publish real patient information.
 
 ## Security and privacy
 
