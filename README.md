@@ -134,7 +134,7 @@ The SMART Health Link is created from the existing `ips-addie.json` document. Th
 1. Open the repository's [Actions tab](https://github.com/hardincassie8/FHIR1988/actions).
 2. Select **Create Addie SMART Health Link**.
 3. Choose **Run workflow**.
-4. Wait for the workflow to finish successfully. It reads the existing IPS, checks that it is the expected Addie Tremblay document, encrypts it, uploads it to FHIRfly hosted storage, and publishes the viewer link in `shl-addie-link.json`.
+4. Wait for the workflow to finish successfully. It reads the existing IPS, checks that it is the expected Addie Tremblay document, encrypts it, uploads it to FHIRfly hosted storage, then tests the public manifest request, downloads the encrypted content, decrypts it, and confirms it is a FHIR document Bundle before publishing the viewer link in `shl-addie-link.json`. If verification fails, the workflow stops before publishing the new link and reports the HTTP status and response content type when available.
 5. Wait for GitHub Pages to publish the generated link file, then sign in to the app and select the matching Addie Tremblay record. The Share patient summary section will show the encrypted QR code and an **Open encrypted IPS viewer** link.
 
 The workflow is manual-only. Run it again if you intentionally need to create a replacement link. Each successful run creates a new SHL; older links may remain active until revoked or otherwise removed through FHIRfly.
@@ -156,7 +156,7 @@ Other versions of the summary:
 | `index.html` | Main patient record page. Completes the SMART authorization callback, reads the patient, retrieves observations, renders the result tables, and shows the Addie SMART Health Link QR code. |
 | `launch.html` | Starts the SMART standalone patient sign-in and authorization flow. |\n| `ips-addie.html` | Readable public patient summary page opened by the QR code. |\n| `ips-addie.json` | FHIR R4 IPS document containing the patient and summary observations. |
 | `shl-addie-link.json` | Generated public FHIRfly viewer link used by the Addie QR code. Contains the link's decryption key. |
-| `scripts/create-addie-shl.mjs` | Checks the existing IPS Bundle and creates an encrypted FHIRfly SMART Health Link. |
+| `scripts/create-addie-shl.mjs` | Checks the existing IPS Bundle, creates an encrypted FHIRfly SMART Health Link, and verifies manifest retrieval, content download, decryption, and the FHIR document Bundle before publishing. |
 | `.github/workflows/create-addie-smart-health-link.yml` | Manual workflow that creates and publishes the Addie SMART Health Link. |
 | `health.html` | Simple static-hosting check to confirm that GitHub Pages is serving the repository. |
 | `scripts/seed-addie-observations.sh` | Creates or updates the synthetic height, weight, HDL, and LDL observations and verifies the results. |
