@@ -170,14 +170,14 @@
         })
         .then(function (data) {
           if (!data || typeof data.viewerUrl !== "string"
-            || data.viewerUrl.indexOf("https://fhirfly.io/shl/viewer#shlink:/") !== 0) {
+            || data.viewerUrl.indexOf("https://hardincassie8.github.io/FHIR1988/shl-viewer.html#shlink:/") !== 0) {
             throw new Error("The published SMART Health Link file is not valid.");
           }
           var viewerLink = document.getElementById("shl-viewer-link");
           viewerLink.href = data.viewerUrl;
           viewerLink.hidden = false;
           document.getElementById("shl-link-separator").hidden = false;
-          qrStatus.textContent = "Scan to open the encrypted IPS in FHIRfly's browser viewer. No sign-in or app installation is required.";
+          qrStatus.textContent = "Scan to open the encrypted IPS in this app's browser-based viewer. No sign-in or app installation is required.";
           if (window.QRCode) {
             qrNode.textContent = "";
             new QRCode(qrNode, { text: data.viewerUrl, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
