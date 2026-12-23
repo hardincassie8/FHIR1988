@@ -146,13 +146,16 @@ The Worker accepts requests from this GitHub Pages origin only. Its `/link` endp
 3. In this GitHub repository, open **Settings → Secrets and variables → Actions**.
 4. Select **New repository secret**.
 5. Name the secret `FHIRFLY_API_KEY` and paste the API key as its value. Do not put the key in a source file, workflow file, README, or chat message.
+6. Add the complete IPS Bundle JSON as the GitHub Actions secret `IPS_BUNDLE_JSON`. You can open the [previously committed IPS JSON](https://raw.githubusercontent.com/hardincassie8/FHIR1988/b7ca69cd5718699e4ad85212e6b10dcb855a7a8b/ips-addie.json), copy the entire JSON document, and paste it as the secret value. The file is about 21 KB, within GitHub's 48 KB secret limit.
+7. Create a Cloudflare API token with **Workers Scripts Write** permission for this account. Add it as the GitHub Actions secret `CLOUDFLARE_API_TOKEN`.
+8. Add the Cloudflare account ID as the GitHub Actions secret `CLOUDFLARE_ACCOUNT_ID`. Do not share these values in chat or commit them to the repository.
 
 ### Generate or refresh the QR code
 
 1. Open the repository's [Actions tab](https://github.com/hardincassie8/FHIR1988/actions).
 2. Select **Create Addie SMART Health Link**.
 3. Choose **Run workflow**.
-4. Wait for the workflow to finish successfully. It reads the existing IPS, checks that it is the expected Addie Tremblay document, encrypts it, uploads it to FHIRfly hosted storage, retrieves the manifest with a `POST`, downloads the encrypted JWE, decrypts it server-side for verification, and confirms it is a FHIR document Bundle. It then sends the complete viewer link directly to Cloudflare as the `SHL_VIEWER_URL` Worker secret. The link is never committed to the public repository. Sign in to the app and select the matching Addie Tremblay record. The app verifies the authorized SMART session with the Worker, then shows the encrypted QR code and an **Open encrypted IPS viewer** link.
+4. Wait for the workflow to finish successfully. It reads the private `IPS_BUNDLE_JSON` secret, checks that it is the expected Addie Tremblay document, encrypts it, uploads it to FHIRfly hosted storage, retrieves the manifest with a `POST`, downloads the encrypted JWE, decrypts it server-side for verification, and confirms it is a FHIR document Bundle. It then sends the complete viewer link directly to Cloudflare as the `SHL_VIEWER_URL` Worker secret. The link is never committed to the public repository. Sign in to the app and select the matching Addie Tremblay record. The app verifies the authorized SMART session with the Worker, then shows the encrypted QR code and an **Open encrypted IPS viewer** link.
 
 The workflow is manual-only. Run it again if you intentionally need to create a replacement link. Each successful run creates a new SHL; older links may remain active until revoked or otherwise removed through FHIRfly.
 
@@ -170,10 +173,11 @@ Other versions of the summary:
 | File or folder | Purpose |
 | --- | --- |
 | `index.html` | Main patient record page. Completes the SMART authorization callback, reads the patient, retrieves observations, renders the result tables, and shows the Addie SMART Health Link QR code. |
-| `launch.html` | Starts the SMART standalone patient sign-in and authorization flow. |\n\n
+| `launch.html` | Starts the SMART standalone patient sign-in and authorization flow. |
+
 | `scripts/store-shl-cloudflare.mjs` | Sends the generated SHL URL directly to Cloudflare as a Worker secret without logging or committing the URL. |
-| `scripts/create-addie-shl.mjs` | Checks the existing IPS Bundle, creates an encrypted FHIRfly SMART Health Link, and verifies manifest retrieval, content download, decryption, and the FHIR document Bundle before publishing. |
-| `.github/workflows/create-addie-smart-health-link.yml` | Manual workflow that creates and publishes the Addie SMART Health Link. |
+| `scripts/create-addie-shl.mjs` | Reads the private IPS Bundle secret, creates an encrypted FHIRfly SMART Health Link, and verifies manifest retrieval, content download, decryption, and the FHIR document Bundle. |
+| `.github/workflows/create-addie-smart-health-link.yml` | Manual workflow that creates the Addie SMART Health Link and stores it as a Cloudflare Worker secret. |
 | `health.html` | Simple static-hosting check to confirm that GitHub Pages is serving the repository. |
 | `scripts/seed-addie-observations.sh` | Creates or updates the synthetic height, weight, HDL, and LDL observations and verifies the results. |
 | `.github/workflows/seed-addie-observations.yml` | Manually triggered GitHub Actions workflow that runs the synthetic observation seeding script. |
