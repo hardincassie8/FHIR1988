@@ -178,7 +178,19 @@
         headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
         body: JSON.stringify({ fhirBase: fhirBase, patientId: patientId })
       }).then(function (response) {
-        if (!response.ok) throw new Error("The secure sharing service could not verify this patient (HTTP " + response.status + ").");
+        if (!response.ok) {
+          return response.text().then(function (text) {
+            var detail = "";
+            try {
+              var payload = JSON.parse(text);
+              detail = payload && payload.error ? payload.error : "";
+            } catch (_) {
+              detail = text;
+            }
+            throw new Error("The secure sharing service could not verify this patient (HTTP "
+              + response.status + ")." + (detail ? " " + detail : ""));
+          });
+        }
         return response.json();
       }).then(function (data) {
         if (!data || typeof data.viewerUrl !== "string"
