@@ -162,7 +162,7 @@
       var qrNode = document.getElementById("ips-qr");
       var qrStatus = document.getElementById("shl-qr-status");
       var errorNode = document.getElementById("ips-share-error");
-      var workerUrl = "PASTE_YOUR_CLOUDFLARE_WORKER_URL_HERE";
+      var workerUrl = "https://fhir1988-shl-proxy.cmbrown8869.workers.dev";
       var token = client.state && client.state.tokenResponse && client.state.tokenResponse.access_token;
       var fhirBase = client.state && client.state.serverUrl;
       var patientId = patient.id || client.patient.id;
