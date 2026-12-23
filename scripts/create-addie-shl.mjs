@@ -145,19 +145,22 @@ async function verifyBrowserViewer(shlink, deepLink) {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 300);
-  page.on("pageerror", (error) => {
-    browserErrors.push(`pageerror: ${safeDiagnosticText(error.message)}`);
-  });
-  page.on("console", (message) => {
-    if (message.type() === "error") {
-      browserErrors.push(`console: ${safeDiagnosticText(message.text())}`);
-    }
-  });
-  page.on("requestfailed", (request) => {
-    let host = "unknown host";
-    try { host = new URL(request.url()).hostname; } catch {}
-    browserErrors.push(`request failed: ${host} (${safeDiagnosticText(request.failure()?.errorText)})`);
-  });
+  const captureBrowserErrors = (targetPage) => {
+    targetPage.on("pageerror", (error) => {
+      browserErrors.push(`pageerror: ${safeDiagnosticText(error.message)}`);
+    });
+    targetPage.on("console", (message) => {
+      if (message.type() === "error") {
+        browserErrors.push(`console: ${safeDiagnosticText(message.text())}`);
+      }
+    });
+    targetPage.on("requestfailed", (request) => {
+      let host = "unknown host";
+      try { host = new URL(request.url()).hostname; } catch {}
+      browserErrors.push(`request failed: ${host} (${safeDiagnosticText(request.failure()?.errorText)})`);
+    });
+  };
+  captureBrowserErrors(page);
 
   try {
     // Give Chromium the same HTTPS origin as the hosted viewer before testing
@@ -221,10 +224,14 @@ async function verifyBrowserViewer(shlink, deepLink) {
       }
     }
 
-    // Open the exact deep link in the actual FHIRfly viewer. This checks the
-    // viewer's own parsing, manifest retrieval, content retrieval, and decryption.
-    await page.goto(deepLink, { waitUntil: "domcontentloaded", timeout: 45000 });
-    const viewerBody = page.locator("body");
+    // Open the exact deep link in a fresh tab so the viewer receives the
+    // shlink fragment on its initial page load. Reusing the already-open viewer
+    // page can reduce this to a same-document fragment navigation, which may not
+    // exercise the viewer's initial deep-link parsing path.
+    const viewerPage = await browser.newPage();
+    captureBrowserErrors(viewerPage);
+    await viewerPage.goto(deepLink, { waitUntil: "domcontentloaded", timeout: 45000 });
+    const viewerBody = viewerPage.locator("body");
     let bodyText = "";
     const viewerDeadline = Date.now() + 30000;
     while (Date.now() < viewerDeadline) {
@@ -236,7 +243,7 @@ async function verifyBrowserViewer(shlink, deepLink) {
       await page.waitForTimeout(1000);
     }
 
-    const pageTitle = await page.title().catch(() => "(title unavailable)");
+    const pageTitle = await viewerPage.title().catch(() => "(title unavailable)");
     const viewerFailure = /failed to retrieve|failed to decrypt|unexpected token|could not decrypt|unable to decrypt/i.test(bodyText);
     if (viewerFailure || !/Addie Tremblay/i.test(bodyText)) {
       const safeTitle = safeDiagnosticText(pageTitle) || "(empty)";
