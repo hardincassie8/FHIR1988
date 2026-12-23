@@ -57,8 +57,17 @@ export default {
       if (!patientResponse.ok) return json({ error: "The SMART session cannot read this patient." }, 403, headers);
       let patient;
       try { patient = await patientResponse.json(); } catch { return json({ error: "FHIR patient response was invalid." }, 502, headers); }
-      const name = (patient.name || []).map(n => n.text || [...(n.given || []), n.family || ""].filter(Boolean).join(" ")).join(" ").trim();
-      if (patient.resourceType !== "Patient" || name.toLowerCase().replace(/\s+/g, " ") !== EXPECTED_NAME.toLowerCase()
+      // A FHIR Patient may contain multiple name entries (for example, official
+      // and usual names). Match the official/primary name rather than joining
+      // every name together, which can incorrectly reject the right patient.
+      const normalizeName = value => String(value || "").toLowerCase().replace(/\\s+/g, " ").trim();
+      const names = Array.isArray(patient.name) ? patient.name : [];
+      const hasExpectedName = names.some(n => {
+        const structured = [...(n.given || []), n.family || ""].filter(Boolean).join(" ");
+        return normalizeName(n.text) === normalizeName(EXPECTED_NAME)
+          || normalizeName(structured) === normalizeName(EXPECTED_NAME);
+      });
+      if (patient.resourceType !== "Patient" || !hasExpectedName
         || patient.birthDate !== EXPECTED_BIRTH_DATE || patient.gender !== "female") {
         return json({ error: "The signed-in patient is not the authorized demonstration patient." }, 403, headers);
       }
