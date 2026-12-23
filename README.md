@@ -143,7 +143,7 @@ The workflow is manual-only. Run it again if you intentionally need to create a 
 
 The complete viewer URL and QR code contain the decryption key. The generated `shl-addie-link.json` file is intentionally published in this public repository so the app can display the QR code. Anyone who obtains the QR code or viewer URL can open and decrypt this demonstration IPS. FHIRfly stores the encrypted content, not the decryption key. Only use this public sharing setup with the project's synthetic demonstration data. Do not use real patient information.
 
-FHIRfly documents the HTTPS viewer deep-link format and browser-based decryption in its [SHL Quick Start](https://docs.fhirfly.io/docs/shl/quickstart) and [SHL security guide](https://docs.fhirfly.io/docs/shl/security).
+The custom viewer uses the SMART Health Link payload and JWE format created by the FHIRfly SDK. It performs AES-GCM decryption locally in the browser and does not send the key to FHIRfly or GitHub Pages.
 
 Other versions of the summary:
 - [Readable patient summary](https://hardincassie8.github.io/FHIR1988/ips-addie.html)
@@ -155,7 +155,7 @@ Other versions of the summary:
 | --- | --- |
 | `index.html` | Main patient record page. Completes the SMART authorization callback, reads the patient, retrieves observations, renders the result tables, and shows the Addie SMART Health Link QR code. |
 | `launch.html` | Starts the SMART standalone patient sign-in and authorization flow. |\n| `ips-addie.html` | Readable public patient summary page opened by the QR code. |\n| `ips-addie.json` | FHIR R4 IPS document containing the patient and summary observations. |
-| `shl-addie-link.json` | Generated public FHIRfly viewer link used by the Addie QR code. Contains the link's decryption key. |
+| `shl-addie-link.json` | Generated public GitHub Pages viewer link used by the Addie QR code. Contains the link's decryption key. |
 | `scripts/create-addie-shl.mjs` | Checks the existing IPS Bundle, creates an encrypted FHIRfly SMART Health Link, and verifies manifest retrieval, content download, decryption, and the FHIR document Bundle before publishing. |
 | `.github/workflows/create-addie-smart-health-link.yml` | Manual workflow that creates and publishes the Addie SMART Health Link. |
 | `health.html` | Simple static-hosting check to confirm that GitHub Pages is serving the repository. |
