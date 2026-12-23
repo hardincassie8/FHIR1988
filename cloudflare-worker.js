@@ -1,11 +1,13 @@
 /**
- * CORS relay and protected SHL-link endpoint for the FHIR1988 demonstration.
- * Store SHL_VIEWER_URL as a Cloudflare Worker secret. Never put it in GitHub.
+ * Restricted SMART Health Link service backed by the Cloudflare R2 bucket.
+ * Required bindings/secrets:
+ *   R2 bucket binding: SHL_BUCKET
+ *   Worker secrets: SHL_VIEWER_URL and (temporarily during creation) SHL_UPLOAD_TOKEN
  */
 const ALLOWED_ORIGIN = "https://hardincassie8.github.io";
-const UPSTREAM_HOST = "api.fhirfly.io";
 const EXPECTED_NAME = "Addie Tremblay";
 const EXPECTED_BIRTH_DATE = "1992-03-30";
+const R2_PREFIX = "shl/";
 
 function corsHeaders(origin) {
   return {
@@ -16,8 +18,11 @@ function corsHeaders(origin) {
     "Vary": "Origin",
   };
 }
-function json(data, status, headers) {
-  return new Response(JSON.stringify(data), { status, headers: { ...headers, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+function json(data, status, headers = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...headers, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
 }
 function validFhirBase(value) {
   try {
@@ -27,12 +32,61 @@ function validFhirBase(value) {
       && /^\/v\/r4\/sim\/[A-Za-z0-9_-]+\/fhir\/?$/.test(u.pathname);
   } catch { return false; }
 }
+function validShlKey(key) {
+  return typeof key === "string"
+    && /^[A-Za-z0-9_-]{1,128}\/(?:content\.jwe|manifest\.json|metadata\.json)$/.test(key);
+}
+function authorizedUpload(request, env) {
+  const value = request.headers.get("Authorization") || "";
+  const supplied = value.startsWith("Bearer ") ? value.slice(7) : "";
+  return Boolean(env.SHL_UPLOAD_TOKEN && supplied && supplied === env.SHL_UPLOAD_TOKEN);
+}
+function r2Headers(object, fallbackType) {
+  const headers = new Headers({
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+  });
+  object.writeHttpMetadata(headers);
+  if (!headers.has("Content-Type")) headers.set("Content-Type", fallbackType);
+  return headers;
+}
+
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url);
+
+    // GitHub Actions can upload encrypted objects without a browser Origin.
+    // This route is protected by a short-lived secret and accepts only known SHL files.
+    if (url.pathname === "/admin/store") {
+      if (request.method !== "POST") return new Response("Method not allowed.", { status: 405 });
+      if (!authorizedUpload(request, env)) return new Response("Unauthorized.", { status: 401 });
+      const key = url.searchParams.get("key") || "";
+      if (!validShlKey(key)) return new Response("Invalid SHL object key.", { status: 400 });
+      if (!env.SHL_BUCKET) return new Response("R2 bucket binding SHL_BUCKET is missing.", { status: 503 });
+      await env.SHL_BUCKET.put(R2_PREFIX + key, request.body, {
+        httpMetadata: { contentType: key.endsWith("content.jwe") ? "application/jose" : "application/json" },
+      });
+      return json({ stored: true }, 200);
+    }
+
+    if (url.pathname === "/admin/delete") {
+      if (request.method !== "DELETE") return new Response("Method not allowed.", { status: 405 });
+      if (!authorizedUpload(request, env)) return new Response("Unauthorized.", { status: 401 });
+      const prefix = url.searchParams.get("prefix") || "";
+      if (!/^[A-Za-z0-9_-]{1,128}\/$/.test(prefix)) return new Response("Invalid SHL prefix.", { status: 400 });
+      if (!env.SHL_BUCKET) return new Response("R2 bucket binding SHL_BUCKET is missing.", { status: 503 });
+      let cursor;
+      do {
+        const page = await env.SHL_BUCKET.list({ prefix: R2_PREFIX + prefix, cursor });
+        if (page.objects.length) await env.SHL_BUCKET.delete(page.objects.map(object => object.key));
+        cursor = page.truncated ? page.cursor : undefined;
+      } while (cursor);
+      return json({ deleted: true }, 200);
+    }
+
     const origin = request.headers.get("Origin") || "";
     if (origin !== ALLOWED_ORIGIN) return new Response("Origin not allowed.", { status: 403 });
     const headers = corsHeaders(origin);
-    const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
 
     if (url.pathname === "/link") {
@@ -51,15 +105,12 @@ export default {
       try {
         patientResponse = await fetch(body.fhirBase.replace(/\/$/, "") + "/Patient/" + encodeURIComponent(body.patientId), {
           headers: { "Authorization": "Bearer " + token, "Accept": "application/fhir+json" },
-          redirect: "error"
+          redirect: "error",
         });
       } catch { return json({ error: "The authorized FHIR patient could not be verified." }, 502, headers); }
       if (!patientResponse.ok) return json({ error: "The SMART session cannot read this patient." }, 403, headers);
       let patient;
       try { patient = await patientResponse.json(); } catch { return json({ error: "FHIR patient response was invalid." }, 502, headers); }
-      // A FHIR Patient may contain multiple name entries (for example, official
-      // and usual names). Match the official/primary name rather than joining
-      // every name together, which can incorrectly reject the right patient.
       const normalizeName = value => String(value || "").toLowerCase().replace(/\s+/g, " ").trim();
       const names = Array.isArray(patient.name) ? patient.name : [];
       const hasExpectedName = names.some(n => {
@@ -74,29 +125,39 @@ export default {
       return json({ viewerUrl: env.SHL_VIEWER_URL }, 200, headers);
     }
 
-    if (url.pathname !== "/proxy") return new Response("Not found.", { status: 404, headers });
-    if (request.method !== "GET" && request.method !== "POST") return new Response("Method not allowed.", { status: 405, headers });
-    const targetValue = url.searchParams.get("target");
-    if (!targetValue) return new Response("Missing upstream target.", { status: 400, headers });
-    let target;
-    try { target = new URL(targetValue); } catch { return new Response("Invalid upstream target.", { status: 400, headers }); }
-    if (target.protocol !== "https:" || target.hostname !== UPSTREAM_HOST || target.port || target.username || target.password || target.hash) {
-      return new Response("Upstream target is not permitted.", { status: 403, headers });
+    if (!url.pathname.startsWith("/shl/")) return new Response("Not found.", { status: 404, headers });
+    if (!env.SHL_BUCKET) return json({ error: "R2 bucket binding SHL_BUCKET is missing." }, 503, headers);
+    const parts = url.pathname.slice("/shl/".length).split("/");
+    const shlId = parts[0] || "";
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(shlId) || parts.length > 2) {
+      return new Response("Invalid SHL address.", { status: 400, headers });
     }
-    const upstreamHeaders = new Headers();
-    const accept = request.headers.get("Accept");
-    if (accept) upstreamHeaders.set("Accept", accept);
-    if (request.method === "POST") upstreamHeaders.set("Content-Type", "application/json");
-    let upstream;
-    try {
-      upstream = await fetch(target.toString(), { method: request.method, headers: upstreamHeaders,
-        body: request.method === "POST" ? await request.text() : undefined, redirect: "manual" });
-    } catch { return new Response("Unable to contact the FHIRfly service.", { status: 502, headers }); }
-    if (upstream.status >= 300 && upstream.status < 400) return new Response("FHIRfly returned a redirect that this relay will not follow.", { status: 502, headers });
-    const responseHeaders = new Headers(headers);
-    responseHeaders.set("Content-Type", upstream.headers.get("Content-Type") || "application/octet-stream");
-    responseHeaders.set("Cache-Control", "no-store");
-    responseHeaders.set("X-Content-Type-Options", "nosniff");
-    return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
-  }
+
+    if (request.method === "POST" && parts.length === 1) {
+      const object = await env.SHL_BUCKET.get(R2_PREFIX + shlId + "/manifest.json");
+      if (!object) return json({ error: "SMART Health Link not found." }, 404, headers);
+      let manifest;
+      try { manifest = await object.json(); } catch { return json({ error: "Stored SHL manifest is invalid." }, 500, headers); }
+      if (!Array.isArray(manifest.files)) return json({ error: "Stored SHL manifest has no files list." }, 500, headers);
+      // Ensure manifest content URLs resolve to this Worker and never to an old FHIRfly host.
+      manifest.files = manifest.files.map(file => {
+        if (String(file.contentType || "").toLowerCase().startsWith("application/fhir+json")) {
+          return { ...file, location: url.origin + "/shl/" + encodeURIComponent(shlId) + "/content", embedded: undefined };
+        }
+        return file;
+      });
+      return json(manifest, 200, headers);
+    }
+
+    if (request.method === "GET" && parts.length === 2 && parts[1] === "content") {
+      const object = await env.SHL_BUCKET.get(R2_PREFIX + shlId + "/content.jwe");
+      if (!object) return new Response("Encrypted SHL content not found.", { status: 404, headers });
+      return new Response(object.body, {
+        status: 200,
+        headers: { ...Object.fromEntries(headers), ...Object.fromEntries(r2Headers(object, "application/jose")) },
+      });
+    }
+
+    return new Response("Method not allowed.", { status: 405, headers });
+  },
 };
