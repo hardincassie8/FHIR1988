@@ -125,9 +125,9 @@ The workflow is manual-only. The observations are not added merely by opening th
 
 ## Patient summary and SMART Health Link
 
-When the signed-in patient matches Addie Tremblay (date of birth March 30, 1992), the patient record page displays a **Share patient summary** section. It includes a QR code and a direct link that open the encrypted IPS in this repository's browser-based SMART Health Link viewer. The readable summary and original FHIR R4 IPS JSON remain available as separate links.
+When the signed-in patient matches Addie Tremblay (date of birth March 30, 1992), the patient record page displays a **Share patient summary** section. It includes a QR code and a direct link that open the encrypted IPS in this repository's browser-based SMART Health Link viewer. The IPS document is not published as a public file. It is available to recipients through the encrypted QR link.
 
-The SMART Health Link is created from the existing `ips-addie.json` document. The workflow does not rebuild or change the IPS contents. FHIRfly encrypts the Bundle before uploading it to its hosted storage. The generated viewer URL is uploaded directly to the Cloudflare Worker secret `SHL_VIEWER_URL`; it is not published to GitHub Pages. The QR code encodes an HTTPS deep link to `shl-viewer.html` on this GitHub Pages site. That page retrieves the encrypted file from FHIRfly and decrypts it locally in the recipient's browser using the key in the URL fragment. The decryption key is not sent to the GitHub Pages server. A recipient can scan the QR code with a phone camera and view the IPS without signing in or installing a separate app. The link uses manifest mode (SHL flag `L`), without a passcode and with no expiration for this demonstration. The viewer sends the manifest `POST` through the Cloudflare Worker, then retrieves the encrypted file through the same relay.
+The SMART Health Link is created from the existing `ips-addie.json` document. The workflow reads the FHIR document Bundle from the private GitHub Actions secret `IPS_BUNDLE_JSON`. The IPS source is not stored as a public website file. FHIRfly encrypts the Bundle before uploading it to hosted storage. The generated viewer URL is uploaded directly to the Cloudflare Worker secret `SHL_VIEWER_URL`; it is not published to GitHub Pages. The QR code encodes an HTTPS deep link to `shl-viewer.html` on this GitHub Pages site. That page retrieves the encrypted file from FHIRfly and decrypts it locally in the recipient's browser using the key in the URL fragment. The decryption key is not sent to the GitHub Pages server. A recipient can scan the QR code with a phone camera and view the IPS without signing in or installing a separate app. The link uses manifest mode (SHL flag `L`), without a passcode and with no expiration for this demonstration. The viewer sends the manifest `POST` through the Cloudflare Worker, then retrieves the encrypted file through the same relay.
 
 ### One-time Cloudflare Worker setup
 
@@ -163,15 +163,14 @@ The complete viewer URL and QR code contain the decryption key. The complete URL
 The custom viewer reads the SMART Health Link payload from the URL fragment and performs AES-256-GCM decryption locally in the browser. The decryption key is never sent to Cloudflare, FHIRfly, or GitHub Pages.
 
 Other versions of the summary:
-- [Readable patient summary](https://hardincassie8.github.io/FHIR1988/ips-addie.html)
-- [FHIR R4 IPS document (JSON)](https://hardincassie8.github.io/FHIR1988/ips-addie.json)
+
 
 ## Repository files
 
 | File or folder | Purpose |
 | --- | --- |
 | `index.html` | Main patient record page. Completes the SMART authorization callback, reads the patient, retrieves observations, renders the result tables, and shows the Addie SMART Health Link QR code. |
-| `launch.html` | Starts the SMART standalone patient sign-in and authorization flow. |\n| `ips-addie.html` | Readable public patient summary page opened by the QR code. |\n| `ips-addie.json` | FHIR R4 IPS document containing the patient and summary observations. |
+| `launch.html` | Starts the SMART standalone patient sign-in and authorization flow. |\n\n
 | `scripts/store-shl-cloudflare.mjs` | Sends the generated SHL URL directly to Cloudflare as a Worker secret without logging or committing the URL. |
 | `scripts/create-addie-shl.mjs` | Checks the existing IPS Bundle, creates an encrypted FHIRfly SMART Health Link, and verifies manifest retrieval, content download, decryption, and the FHIR document Bundle before publishing. |
 | `.github/workflows/create-addie-smart-health-link.yml` | Manual workflow that creates and publishes the Addie SMART Health Link. |
