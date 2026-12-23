@@ -139,10 +139,10 @@ async function verifyBrowserViewer(shlink, deepLink) {
   const page = await browser.newPage();
   const browserErrors = [];
   const safeDiagnosticText = (value) => String(value || "")
-    .replace(/https?:\\/\\/[^\\s"'<>]+/gi, "[URL redacted]")
-    .replace(/shlink:\\/[^\\s"'<>]+/gi, "[SHL redacted]")
+    .replace(/https?:\/\/[^\s"'<>]+/gi, "[URL redacted]")
+    .replace(/shlink:\/[^\s"'<>]+/gi, "[SHL redacted]")
     .replace(/(?:[A-Za-z0-9_-]{80,})/g, "[long token redacted]")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim()
     .slice(0, 300);
   page.on("pageerror", (error) => {
