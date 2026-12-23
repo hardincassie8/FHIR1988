@@ -146,7 +146,7 @@ The Worker accepts requests from this GitHub Pages origin only. Its `/link` endp
 3. In this GitHub repository, open **Settings → Secrets and variables → Actions**.
 4. Select **New repository secret**.
 5. Name the secret `FHIRFLY_API_KEY` and paste the API key as its value. Do not put the key in a source file, workflow file, README, or chat message.
-6. Add the complete IPS Bundle JSON as the GitHub Actions secret `IPS_BUNDLE_JSON`. You can open the [previously committed IPS JSON](https://raw.githubusercontent.com/hardincassie8/FHIR1988/b7ca69cd5718699e4ad85212e6b10dcb855a7a8b/ips-addie.json), copy the entire JSON document, and paste it as the secret value. The file is about 21 KB, within GitHub's 48 KB secret limit.
+6. Add the complete IPS Bundle JSON as the GitHub Actions secret `IPS_BUNDLE_JSON`. Paste the original FHIR document Bundle JSON as the secret value (about 21 KB, within GitHub's 48 KB secret limit). Do not add the JSON as a repository file.
 7. Create a Cloudflare API token with **Workers Scripts Write** permission for this account. Add it as the GitHub Actions secret `CLOUDFLARE_API_TOKEN`.
 8. Add the Cloudflare account ID as the GitHub Actions secret `CLOUDFLARE_ACCOUNT_ID`. Do not share these values in chat or commit them to the repository.
 
