@@ -169,7 +169,6 @@ async function verifyBrowserViewer(shlink, deepLink) {
           ok: response.ok,
           status: response.status,
           contentType,
-          startsWithHtml: /^\\s*<!doctype html|^\\s*<html/i.test(text),
           fileCount: Array.isArray(manifest?.files) ? manifest.files.length : 0,
           hasFileLocation: Array.isArray(manifest?.files) && manifest.files.some((file) => typeof file.location === "string"),
           hasEmbeddedFile: Array.isArray(manifest?.files) && manifest.files.some((file) => typeof file.embedded === "string"),
