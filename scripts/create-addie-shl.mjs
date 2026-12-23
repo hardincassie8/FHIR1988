@@ -39,6 +39,96 @@ if (typeof result.url !== "string" || !result.url.startsWith("shlink:/")) {
   throw new Error("FHIRfly did not return a valid SMART Health Link.");
 }
 
+/**
+ * Verify the newly created SHL end to end before publishing its URL.
+ * A successful SHL.create() only proves that upload completed; it does not
+ * prove that the public manifest and encrypted content can be retrieved.
+ */
+async function verifyHostedShl(shlink) {
+  const decoded = SHL.decode(shlink);
+  if (!decoded?.url || !decoded?.key) {
+    throw new Error("SHL verification failed: the generated link could not be decoded.");
+  }
+
+  let manifestResponse;
+  try {
+    manifestResponse = await fetch(decoded.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({}),
+    });
+  } catch (error) {
+    throw new Error(`SHL verification failed: manifest request could not connect (${error.message}).`);
+  }
+
+  const contentType = manifestResponse.headers.get("content-type") || "not provided";
+  if (!manifestResponse.ok) {
+    throw new Error(`SHL verification failed: manifest returned HTTP ${manifestResponse.status} (Content-Type: ${contentType}).`);
+  }
+  if (!contentType.toLowerCase().includes("json")) {
+    throw new Error(`SHL verification failed: manifest returned a non-JSON response (HTTP ${manifestResponse.status}; Content-Type: ${contentType}).`);
+  }
+
+  let manifest;
+  try {
+    manifest = await manifestResponse.json();
+  } catch {
+    throw new Error(`SHL verification failed: manifest response was not valid JSON (HTTP ${manifestResponse.status}; Content-Type: ${contentType}).`);
+  }
+
+  if (!Array.isArray(manifest.files) || manifest.files.length === 0) {
+    throw new Error("SHL verification failed: manifest did not contain any files.");
+  }
+
+  let verifiedBundle = false;
+  for (const entry of manifest.files) {
+    let jwe;
+    try {
+      jwe = await SHL.getEntryContent(entry);
+    } catch (error) {
+      throw new Error(`SHL verification failed: encrypted content could not be retrieved (${error.message}).`);
+    }
+    if (typeof jwe !== "string" || !jwe.length) {
+      throw new Error("SHL verification failed: content endpoint did not return an encrypted JWE string.");
+    }
+
+    let decrypted;
+    try {
+      decrypted = SHL.decryptContent(jwe, decoded.key);
+    } catch (error) {
+      throw new Error(`SHL verification failed: encrypted content could not be decrypted (${error.message}).`);
+    }
+    if (!decrypted || decrypted.data == null) {
+      throw new Error("SHL verification failed: decryption returned no content.");
+    }
+
+    const raw = decrypted.data;
+    let document;
+    try {
+      if (typeof raw === "string") {
+        document = JSON.parse(raw);
+      } else if (raw instanceof ArrayBuffer || ArrayBuffer.isView(raw)) {
+        document = JSON.parse(Buffer.from(raw).toString("utf8"));
+      } else {
+        document = raw;
+      }
+    } catch {
+      throw new Error("SHL verification failed: decrypted content was not valid JSON.");
+    }
+
+    if (document?.resourceType === "Bundle" && document?.type === "document") {
+      verifiedBundle = true;
+    }
+  }
+
+  if (!verifiedBundle) {
+    throw new Error("SHL verification failed: retrieved content did not include a FHIR document Bundle.");
+  }
+  console.log("SHL verification passed: manifest retrieved, encrypted content downloaded, decrypted, and FHIR document Bundle validated.");
+}
+
+await verifyHostedShl(result.url);
+
 // FHIRfly documents this HTTPS deep-link format for opening the SHL in its browser viewer.
 const viewerUrl = `https://fhirfly.io/shl/viewer#${result.url}`;
 const output = {
