@@ -208,7 +208,7 @@ const output = {
   label: "Addie Tremblay - International Patient Summary",
   createdAt: new Date().toISOString(),
   expires: "No expiration",
-  viewer: "FHIRfly browser-based SMART Health Link viewer",
+  viewer: "GitHub Pages browser-based SMART Health Link viewer",
 };
 
 writeFileSync("shl-addie-link.json", JSON.stringify(output, null, 2) + "\n", { mode: 0o644 });
