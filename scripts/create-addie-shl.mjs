@@ -159,6 +159,7 @@ async function verifyBrowserViewer(shlink, deepLink) {
     browserErrors.push(`request failed: ${host} (${safeDiagnosticText(request.failure()?.errorText)})`);
   });
 
+  try {
     // A JSON POST from this origin causes Chromium to perform any required
     // CORS preflight automatically. A CORS rejection is surfaced as fetch failure.
     const manifestCheck = await page.evaluate(async (manifestUrl) => {
