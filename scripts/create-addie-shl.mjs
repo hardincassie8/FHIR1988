@@ -211,6 +211,9 @@ async function verifyBrowserViewer(shlink, deepLink) {
     if (viewerFailure) {
       throw new Error("FHIRfly browser viewer displayed a retrieval/decryption error after the browser manifest request succeeded. Check the FHIRfly viewer's own network requests.");
     }
+    if (!/Addie Tremblay/i.test(bodyText)) {
+      throw new Error("FHIRfly viewer did not display the expected patient name after loading.");
+    }
     if (browserErrors.length) {
       console.log(`Browser diagnostics: ${browserErrors.length} browser console/runtime error(s) observed; message details omitted to avoid exposing link data.`);
     }
