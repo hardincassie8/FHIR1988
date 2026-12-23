@@ -85,8 +85,9 @@ export default {
     }
 
     const origin = request.headers.get("Origin") || "";
-    if (origin !== ALLOWED_ORIGIN) return new Response("Origin not allowed.", { status: 403 });
-    const headers = corsHeaders(origin);
+    const publicShlRequest = url.pathname.startsWith("/shl/");
+    if (origin !== ALLOWED_ORIGIN && !(origin === "" && publicShlRequest)) return new Response("Origin not allowed.", { status: 403 });
+    const headers = origin ? corsHeaders(origin) : {};
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
 
     if (url.pathname === "/link") {
