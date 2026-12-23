@@ -160,7 +160,15 @@ async function verifyBrowserViewer(shlink, deepLink) {
   });
 
   try {
-    // A JSON POST from this origin causes Chromium to perform any required
+    // Give Chromium the same HTTPS origin as the hosted viewer before testing
+    // its cross-origin manifest request. Evaluating fetch from about:blank would
+    // send an opaque "null" origin and can fail CORS even when the viewer works.
+    await page.goto("https://fhirfly.io/shl/viewer", {
+      waitUntil: "domcontentloaded",
+      timeout: 45000,
+    });
+
+    // A JSON POST from the viewer origin causes Chromium to perform any required
     // CORS preflight automatically. A CORS rejection is surfaced as fetch failure.
     const manifestCheck = await page.evaluate(async (manifestUrl) => {
       try {
