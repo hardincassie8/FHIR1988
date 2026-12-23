@@ -87,7 +87,7 @@ This repository is public, so credentials and private patient information must n
 
 - **No passwords or access tokens in the repository:** The app does not include a patient's password, SMART access token, or other login credentials in its source files. The patient signs in through the SMART Health IT authorization service. The app uses the authorized SMART client to make permitted FHIR requests; it does not ask the patient to put a password or token into the repository.
 - **SMART access tokens:** After authorization, the `fhirclient` library manages the authorized session and supplies the access token when the app makes requests to the FHIR server. The token is used for those authorized requests; it must not be copied into source code, README examples, screenshots, or commits.
-- **GitHub Actions secret:** The optional `FHIR_BEARER_TOKEN` value used by the manual observation-seeding workflow is read from the GitHub Actions repository secret named `FHIR_BEARER_TOKEN`. It is passed to the workflow as an environment variable and is not written into the workflow file or shell script. The seeding script supports an empty value when the configured sandbox endpoint does not require a bearer token. If a token is needed, add it under the repository's **Settings → Secrets and variables → Actions**. Never put the token directly in a workflow file or commit it to the repository.
+- **GitHub Actions secrets:** The optional `FHIR_BEARER_TOKEN` used by the observation-seeding workflow and the `FHIRFLY_API_KEY` used by the SMART Health Link workflow are read from GitHub Actions repository secrets. They are passed to workflows as environment variables and are not written into source files. Add them under **Settings → Secrets and variables → Actions** when needed. Never put either value directly in a workflow file or commit it to the repository.
 - **Use demonstration data only:** Do not enter, upload, seed, or share real patient information in this public project. The Addie Tremblay record and its observations are synthetic demonstration data.
 - **Not a production medical record system:** This app is an educational demonstration. It has no custom backend, production identity management, or production security controls, and it is not designed or approved for storing, sharing, or making clinical decisions from real patient information.
 
@@ -115,15 +115,37 @@ To run the workflow:
 
 The workflow is manual-only. The observations are not added merely by opening the app or publishing the website. The script resolves Addie Tremblay in its configured FHIR simulator endpoint, then creates or updates and verifies the twelve observations for that Patient ID. To see those values in the app, select the matching Addie Tremblay patient record in the patient browser. Selecting a different Addie record or another patient will show that patient's data instead. The seeding workflow was not changed as part of the patient-picker update because its patient lookup and observation verification are already scoped to Addie's resolved Patient ID.
 
-## Patient summary and QR code
+## Patient summary and SMART Health Link
 
-When the signed-in patient matches Addie Tremblay (date of birth March 30, 1992), the patient record page displays a **Share patient summary** section. It includes a QR code that opens the readable patient summary, a direct link to that page, and a download link for the FHIR R4 IPS JSON document.
+When the signed-in patient matches Addie Tremblay (date of birth March 30, 1992), the patient record page displays a **Share patient summary** section. It includes a QR code and a direct link that open the encrypted IPS in FHIRfly's browser-based SMART Health Link viewer. The readable summary and original FHIR R4 IPS JSON remain available as separate links.
 
-The summary includes Addie's demographics and the twelve seeded observations: HDL, LDL, height, and weight values across three dates. Problem list, allergy, and medication sections are marked as not included in this summary; the document does not claim that the patient has no conditions, allergies, or medications.
+The SMART Health Link is created from the existing `ips-addie.json` document. The workflow does not rebuild or change the IPS contents. FHIRfly encrypts the Bundle before uploading it to its hosted storage. The QR code encodes an HTTPS deep link to FHIRfly's viewer, so a recipient can scan it with a phone camera and view the IPS in a browser without signing in or installing a separate app. The link is created without a passcode and with no expiration for this demonstration.
 
-The QR code points to a public GitHub Pages URL. Anyone who scans or receives that link can view the page and download the JSON document. Only use this public sharing feature with the project's synthetic demonstration patient data. The summary files are static repository files and must be updated if the seeded values change.
+### One-time FHIRfly setup
 
-Files:
+1. Create a free FHIRfly account at [fhirfly.io](https://fhirfly.io/).
+2. Create an API key in the FHIRfly dashboard. The key is used by the workflow to upload the encrypted IPS to FHIRfly hosted storage.
+3. In this GitHub repository, open **Settings → Secrets and variables → Actions**.
+4. Select **New repository secret**.
+5. Name the secret `FHIRFLY_API_KEY` and paste the API key as its value. Do not put the key in a source file, workflow file, README, or chat message.
+
+### Generate or refresh the QR code
+
+1. Open the repository's [Actions tab](https://github.com/hardincassie8/FHIR1988/actions).
+2. Select **Create Addie SMART Health Link**.
+3. Choose **Run workflow**.
+4. Wait for the workflow to finish successfully. It reads the existing IPS, checks that it is the expected Addie Tremblay document, encrypts it, uploads it to FHIRfly hosted storage, and publishes the viewer link in `shl-addie-link.json`.
+5. Wait for GitHub Pages to publish the generated link file, then sign in to the app and select the matching Addie Tremblay record. The Share patient summary section will show the encrypted QR code and an **Open encrypted IPS viewer** link.
+
+The workflow is manual-only. Run it again if you intentionally need to create a replacement link. Each successful run creates a new SHL; older links may remain active until revoked or otherwise removed through FHIRfly.
+
+### Sharing and privacy
+
+The complete viewer URL and QR code contain the decryption key. The generated `shl-addie-link.json` file is intentionally published in this public repository so the app can display the QR code. Anyone who obtains the QR code or viewer URL can open and decrypt this demonstration IPS. FHIRfly stores the encrypted content, not the decryption key. Only use this public sharing setup with the project's synthetic demonstration data. Do not use real patient information.
+
+FHIRfly documents the HTTPS viewer deep-link format and browser-based decryption in its [SHL Quick Start](https://docs.fhirfly.io/docs/shl/quickstart) and [SHL security guide](https://docs.fhirfly.io/docs/shl/security).
+
+Other versions of the summary:
 - [Readable patient summary](https://hardincassie8.github.io/FHIR1988/ips-addie.html)
 - [FHIR R4 IPS document (JSON)](https://hardincassie8.github.io/FHIR1988/ips-addie.json)
 
@@ -131,8 +153,11 @@ Files:
 
 | File or folder | Purpose |
 | --- | --- |
-| `index.html` | Main patient record page. Completes the SMART authorization callback, reads the patient, retrieves observations, renders the result tables, and shows the Addie summary QR code. |
+| `index.html` | Main patient record page. Completes the SMART authorization callback, reads the patient, retrieves observations, renders the result tables, and shows the Addie SMART Health Link QR code. |
 | `launch.html` | Starts the SMART standalone patient sign-in and authorization flow. |\n| `ips-addie.html` | Readable public patient summary page opened by the QR code. |\n| `ips-addie.json` | FHIR R4 IPS document containing the patient and summary observations. |
+| `shl-addie-link.json` | Generated public FHIRfly viewer link used by the Addie QR code. Contains the link's decryption key. |
+| `scripts/create-addie-shl.mjs` | Checks the existing IPS Bundle and creates an encrypted FHIRfly SMART Health Link. |
+| `.github/workflows/create-addie-smart-health-link.yml` | Manual workflow that creates and publishes the Addie SMART Health Link. |
 | `health.html` | Simple static-hosting check to confirm that GitHub Pages is serving the repository. |
 | `scripts/seed-addie-observations.sh` | Creates or updates the synthetic height, weight, HDL, and LDL observations and verifies the results. |
 | `.github/workflows/seed-addie-observations.yml` | Manually triggered GitHub Actions workflow that runs the synthetic observation seeding script. |
@@ -147,7 +172,7 @@ Files:
 - **FHIR version:** R4.
 - **Hosting:** GitHub Pages.
 - **Automation:** GitHub Actions for the optional synthetic observation seeding workflow.
-- **Backend:** None. The app is a static client-side application; it does not introduce a custom server or database.
+- **Backend:** The patient app remains a static client-side application with no custom server or database. A manual GitHub Actions workflow uses the FHIRfly SDK server-side to create the encrypted SMART Health Link.
 
 ## Run the app locally
 
