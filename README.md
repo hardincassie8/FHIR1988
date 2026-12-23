@@ -85,7 +85,7 @@ The current scope request includes read permissions for Patient, Observation, Al
 
 The QR code is intended to carry a SMART Health Link that includes the decryption key in the URL fragment. The IPS should remain encrypted at rest and should be decrypted only in the recipient's browser after opening the QR link. Do not publish a decrypted IPS JSON file in this public repository.
 
-The GitHub Pages viewer uses a Cloudflare Worker for two tasks: it verifies the signed-in SMART session before returning the QR link to the patient app, and it relays encrypted-content requests to FHIRfly. The complete SHL URL (including its decryption key) is stored only as the Worker secret `SHL_VIEWER_URL`; it is not published in this repository. The Worker validates the SMART bearer token by reading the selected Patient resource from the authorized FHIR server and checking the expected Addie patient identity. The QR recipient does not need to sign in. The recipient's browser reads the decryption key from the QR link fragment and decrypts the JWE locally. Anyone who obtains the QR code or complete link can access this demonstration summary.
+The GitHub Pages viewer uses a Cloudflare Worker and an R2 bucket. The Worker verifies the signed-in SMART session before returning the QR link, stores and serves the encrypted SHL files from R2, and never receives the decryption key. The complete SHL URL (including its decryption key) is stored only as the Worker secret `SHL_VIEWER_URL`; it is not published in this repository. The Worker validates the SMART bearer token by reading the selected Patient resource from the authorized FHIR server and checking the expected Addie patient identity. The QR recipient does not need to sign in. The recipient's browser reads the decryption key from the QR link fragment and decrypts the JWE locally. Anyone who obtains the QR code or complete link can access this demonstration summary.
 
 Only use synthetic demonstration information in this public repository. Do not publish real patient information.
 
@@ -95,7 +95,7 @@ This repository is public, so credentials and private patient information must n
 
 - **No passwords or access tokens in the repository:** The app does not include a patient's password, SMART access token, or other login credentials in its source files. The patient signs in through the SMART Health IT authorization service. The app uses the authorized SMART client to make permitted FHIR requests; it does not ask the patient to put a password or token into the repository.
 - **SMART access tokens:** After authorization, the `fhirclient` library manages the authorized session and supplies the access token when the app makes requests to the FHIR server. The token is used for those authorized requests; it must not be copied into source code, README examples, screenshots, or commits.
-- **GitHub Actions secrets:** The optional `FHIR_BEARER_TOKEN` used by the observation-seeding workflow and the `FHIRFLY_API_KEY` used by the SMART Health Link workflow are read from GitHub Actions repository secrets. They are passed to workflows as environment variables and are not written into source files. Add them under **Settings → Secrets and variables → Actions** when needed. Never put either value directly in a workflow file or commit it to the repository.
+- **GitHub Actions secrets:** The optional `FHIR_BEARER_TOKEN` used by the observation-seeding workflow, `IPS_BUNDLE_JSON`, `CLOUDFLARE_API_TOKEN`, and `CLOUDFLARE_ACCOUNT_ID` are read from GitHub Actions repository secrets. They are passed to workflows as environment variables and are not written into source files. Never put secret values directly in a workflow file or commit them to the repository. The workflow creates a temporary random upload token, stores it as a Worker secret for the upload, and removes it after the run.
 - **Use demonstration data only:** Do not enter, upload, seed, or share real patient information in this public project. The Addie Tremblay record and its observations are synthetic demonstration data.
 - **Not a production medical record system:** This app is an educational demonstration. It has no custom backend, production identity management, or production security controls, and it is not designed or approved for storing, sharing, or making clinical decisions from real patient information.
 
@@ -127,7 +127,7 @@ The workflow is manual-only. The observations are not added merely by opening th
 
 When the signed-in patient matches Addie Tremblay (date of birth March 30, 1992), the patient record page displays a **Share patient summary** section. It includes a QR code and a direct link that open the encrypted IPS in this repository's browser-based SMART Health Link viewer. The IPS document is not published as a public file. It is available to recipients through the encrypted QR link.
 
-The SMART Health Link is created from the existing `ips-addie.json` document. The workflow reads the FHIR document Bundle from the private GitHub Actions secret `IPS_BUNDLE_JSON`. The IPS source is not stored as a public website file. FHIRfly encrypts the Bundle before uploading it to hosted storage. The generated viewer URL is uploaded directly to the Cloudflare Worker secret `SHL_VIEWER_URL`; it is not published to GitHub Pages. The QR code encodes an HTTPS deep link to `shl-viewer.html` on this GitHub Pages site. That page retrieves the encrypted file from FHIRfly and decrypts it locally in the recipient's browser using the key in the URL fragment. The decryption key is not sent to the GitHub Pages server. A recipient can scan the QR code with a phone camera and view the IPS without signing in or installing a separate app. The link uses manifest mode (SHL flag `L`), without a passcode and with no expiration for this demonstration. The viewer sends the manifest `POST` through the Cloudflare Worker, then retrieves the encrypted file through the same relay.
+The SMART Health Link is created from the existing `IPS_BUNDLE_JSON` GitHub Actions secret. The IPS source is not stored as a public website file. The FHIRfly SHL SDK encrypts the Bundle, while a custom storage adapter uploads the encrypted JWE, manifest, and metadata to the Cloudflare R2 bucket through the Worker. The generated viewer URL is stored as the Worker secret `SHL_VIEWER_URL`; it is not published to GitHub Pages. The QR code encodes an HTTPS deep link to `shl-viewer.html` on this GitHub Pages site. That page retrieves the manifest and encrypted JWE from the Worker/R2 service and decrypts the file locally in the recipient's browser using the key in the URL fragment. The decryption key is not sent to the GitHub Pages server or Worker. A recipient can scan the QR code with a phone camera and view the IPS without signing in or installing a separate app. The link uses manifest mode (SHL flag `L`), without a passcode and with no expiration for this demonstration.
 
 ### One-time Cloudflare Worker setup
 
@@ -135,29 +135,29 @@ The SMART Health Link is created from the existing `ips-addie.json` document. Th
 2. In **Workers & Pages**, create and deploy a Worker named exactly `fhir1988-shl-proxy`.
 3. Open **Edit code**, replace the starter code with [`cloudflare-worker.js`](./cloudflare-worker.js), and deploy.
 4. Copy the Worker URL. In both `index.html` and `shl-viewer.html`, replace `PASTE_YOUR_CLOUDFLARE_WORKER_URL_HERE` with that exact URL (without a trailing slash), then commit the changes.
-5. In Cloudflare, open **Workers & Pages → fhir1988-shl-proxy → Settings → Variables and Secrets**. Confirm the Worker can use the secret binding named `SHL_VIEWER_URL`; the GitHub workflow will create/update it automatically.
+5. In **Settings → Bindings**, add an R2 bucket binding with variable name `SHL_BUCKET` and select `fhir1988-shl-storage`.
+6. Save the binding. The Worker code in this repository must then be copied into the Cloudflare editor and deployed whenever `cloudflare-worker.js` changes.
 
-The Worker accepts requests from this GitHub Pages origin only. Its `/link` endpoint checks the SMART bearer token against the selected FHIR Patient resource and returns the secret link only for Addie Tremblay (DOB 1992-03-30). Its `/proxy` endpoint relays only to `api.fhirfly.io`. It never receives the SHL decryption key during QR viewing.
+The Worker accepts patient-app requests from this GitHub Pages origin. Its `/link` endpoint checks the SMART bearer token against the selected FHIR Patient resource and returns the secret link only for Addie Tremblay (DOB 1992-03-30). Its `/admin/store` and `/admin/delete` endpoints require a temporary upload secret generated by the workflow. Its public `/shl/` endpoints serve the encrypted manifest and JWE from R2. The Worker never receives the SHL decryption key.
 
-### One-time FHIRfly setup
+### GitHub Actions secrets
 
-1. Create a free FHIRfly account at [fhirfly.io](https://fhirfly.io/).
-2. Create an API key in the FHIRfly dashboard. The key is used by the workflow to upload the encrypted IPS to FHIRfly hosted storage.
-3. In this GitHub repository, open **Settings → Secrets and variables → Actions**.
-4. Select **New repository secret**.
-5. Name the secret `FHIRFLY_API_KEY` and paste the API key as its value. Do not put the key in a source file, workflow file, README, or chat message.
-6. Add the complete IPS Bundle JSON as the GitHub Actions secret `IPS_BUNDLE_JSON`. Paste the original FHIR document Bundle JSON as the secret value (about 21 KB, within GitHub's 48 KB secret limit). Do not add the JSON as a repository file.
-7. Create a Cloudflare API token with **Workers Scripts Write** permission for this account. Add it as the GitHub Actions secret `CLOUDFLARE_API_TOKEN`.
-8. Add the Cloudflare account ID as the GitHub Actions secret `CLOUDFLARE_ACCOUNT_ID`. Do not share these values in chat or commit them to the repository.
+In **Settings → Secrets and variables → Actions**, confirm these repository secrets exist:
+
+- `IPS_BUNDLE_JSON`: the complete synthetic Addie FHIR document Bundle.
+- `CLOUDFLARE_API_TOKEN`: a Cloudflare API token with permission to update Worker secrets.
+- `CLOUDFLARE_ACCOUNT_ID`: your Cloudflare account ID.
+
+The workflow no longer uses `FHIRFLY_API_KEY` or FHIRfly-hosted storage. The R2 bucket is accessed through the Worker binding, so no R2 access key is needed.
 
 ### Generate or refresh the QR code
 
 1. Open the repository's [Actions tab](https://github.com/hardincassie8/FHIR1988/actions).
 2. Select **Create Addie SMART Health Link**.
 3. Choose **Run workflow**.
-4. Wait for the workflow to finish successfully. It reads the private `IPS_BUNDLE_JSON` secret, checks that it is the expected Addie Tremblay document, encrypts it, uploads it to FHIRfly hosted storage, retrieves the manifest with a `POST`, downloads the encrypted JWE, decrypts it server-side for verification, and confirms it is a FHIR document Bundle. It then sends the complete viewer link directly to Cloudflare as the `SHL_VIEWER_URL` Worker secret. The link is never committed to the public repository. Sign in to the app and select the matching Addie Tremblay record. The app verifies the authorized SMART session with the Worker, then shows the encrypted QR code and an **Open encrypted IPS viewer** link.
+4. Wait for the workflow to finish successfully. It reads the private `IPS_BUNDLE_JSON` secret, checks that it is the expected Addie Tremblay document, encrypts it, uploads the encrypted files to R2 through the Worker, retrieves the manifest and JWE, decrypts the JWE for verification, and confirms it is a FHIR document Bundle. It then stores the complete viewer link as the `SHL_VIEWER_URL` Worker secret. The link is never committed to the public repository. Sign in to the app and select the matching Addie Tremblay record. The app verifies the authorized SMART session with the Worker, then shows the encrypted QR code and an **Open encrypted IPS viewer** link.
 
-The workflow is manual-only. Run it again if you intentionally need to create a replacement link. Each successful run creates a new SHL; older links may remain active until revoked or otherwise removed through FHIRfly.
+The workflow is manual-only. Run it again if you intentionally need to create a replacement link. Each successful run creates a new SHL; older encrypted objects may remain in R2 until they are manually removed.
 
 ### Sharing and privacy
 
@@ -176,7 +176,7 @@ Other versions of the summary:
 | `launch.html` | Starts the SMART standalone patient sign-in and authorization flow. |
 
 | `scripts/store-shl-cloudflare.mjs` | Sends the generated SHL URL directly to Cloudflare as a Worker secret without logging or committing the URL. |
-| `scripts/create-addie-shl.mjs` | Reads the private IPS Bundle secret, creates an encrypted FHIRfly SMART Health Link, and verifies manifest retrieval, content download, decryption, and the FHIR document Bundle. |
+| `scripts/create-addie-shl.mjs` | Reads the private IPS Bundle secret, creates an encrypted SMART Health Link, stores its encrypted files in R2 through the Worker, and verifies retrieval and decryption. |
 | `.github/workflows/create-addie-smart-health-link.yml` | Manual workflow that creates the Addie SMART Health Link and stores it as a Cloudflare Worker secret. |
 | `health.html` | Simple static-hosting check to confirm that GitHub Pages is serving the repository. |
 | `scripts/seed-addie-observations.sh` | Creates or updates the synthetic height, weight, HDL, and LDL observations and verifies the results. |
@@ -192,7 +192,7 @@ Other versions of the summary:
 - **FHIR version:** R4.
 - **Hosting:** GitHub Pages.
 - **Automation:** GitHub Actions for the optional synthetic observation seeding workflow.
-- **Backend:** The patient app remains a static client-side application with no custom server or database. A manual GitHub Actions workflow uses the FHIRfly SDK server-side to create the encrypted SMART Health Link.
+- **Sharing service:** A Cloudflare Worker and R2 bucket store and serve the encrypted SMART Health Link files. The patient-facing app remains a static GitHub Pages site.
 
 ## Run the app locally
 
