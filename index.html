@@ -127,11 +127,13 @@
       <section id="ips-share" aria-labelledby="ips-share-heading" hidden>
         <div class="panel">
           <h2 id="ips-share-heading">Share patient summary</h2>
-          <p>Open the patient summary or scan this QR code to view it on another device.</p>
-          <p><a href="./ips-addie.html" target="_blank" rel="noopener">Open patient summary</a> ·
+          <p>Scan this QR code to open Addie's encrypted IPS in FHIRfly's browser-based SMART Health Link viewer.</p>
+          <p><a id="shl-viewer-link" href="https://fhirfly.io/shl/viewer" target="_blank" rel="noopener" hidden>Open encrypted IPS viewer</a>
+          <span id="shl-link-separator" hidden> · </span>
+          <a href="./ips-addie.html" target="_blank" rel="noopener">Open readable patient summary</a> ·
           <a href="./ips-addie.json" download="addie-tremblay-ips.json">Download FHIR IPS document (JSON)</a></p>
-          <div id="ips-qr" aria-label="QR code for the patient summary"></div>
-          <p class="result-date">The QR code opens the public patient summary page.</p>
+          <div id="ips-qr" aria-label="QR code for the encrypted patient summary"></div>
+          <p id="shl-qr-status" class="result-date">The encrypted sharing link has not been generated yet. Run the Create Addie SMART Health Link workflow in GitHub Actions.</p>
           <p id="ips-share-error" class="status error" role="alert" hidden></p>
         </div>
       </section>
@@ -150,21 +152,45 @@
       document.getElementById("signed-out").hidden = true;
     }
 
-    // Show the public summary link only when the signed-in record matches Addie Tremblay.
+    // Show the encrypted SHL only when the signed-in record matches Addie Tremblay.
+    // The generated viewer URL is published by the manual GitHub Actions workflow.
     function configureIpsSharing(patient) {
-      var name = formatName(patient).toLowerCase().replace(/\s+/g, " ").trim();
+      var name = formatName(patient).toLowerCase().replace(/\\s+/g, " ").trim();
       var isAddie = name === "addie tremblay" && patient.birthDate === "1992-03-30";
       var share = document.getElementById("ips-share");
       share.hidden = !isAddie;
       if (!isAddie) return;
-      var qrTarget = location.origin + location.pathname.replace(/[^/]*$/, "") + "ips-addie.html";
+
       var qrNode = document.getElementById("ips-qr");
-      if (window.QRCode) {
-        new QRCode(qrNode, { text: qrTarget, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
-      } else {
-        document.getElementById("ips-share-error").hidden = false;
-        document.getElementById("ips-share-error").textContent = "The QR code library could not load. Use the patient summary link above instead.";
-      }
+      var qrStatus = document.getElementById("shl-qr-status");
+      fetch("./shl-addie-link.json", { cache: "no-store" })
+        .then(function (response) {
+          if (!response.ok) throw new Error("The encrypted sharing link has not been published yet.");
+          return response.json();
+        })
+        .then(function (data) {
+          if (!data || typeof data.viewerUrl !== "string"
+            || data.viewerUrl.indexOf("https://fhirfly.io/shl/viewer#shlink:/") !== 0) {
+            throw new Error("The published SMART Health Link file is not valid.");
+          }
+          var viewerLink = document.getElementById("shl-viewer-link");
+          viewerLink.href = data.viewerUrl;
+          viewerLink.hidden = false;
+          document.getElementById("shl-link-separator").hidden = false;
+          qrStatus.textContent = "Scan to open the encrypted IPS in FHIRfly's browser viewer. No sign-in or app installation is required.";
+          if (window.QRCode) {
+            qrNode.textContent = "";
+            new QRCode(qrNode, { text: data.viewerUrl, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+          } else {
+            throw new Error("The QR code library could not load. Use the Open encrypted IPS viewer link instead.");
+          }
+        })
+        .catch(function (error) {
+          qrStatus.textContent = "The encrypted link is not ready yet. Run the Create Addie SMART Health Link workflow in GitHub Actions.";
+          var errorNode = document.getElementById("ips-share-error");
+          errorNode.hidden = false;
+          errorNode.textContent = error.message || "The encrypted sharing link could not be loaded.";
+        });
     }
 
     // Waits for the authorized SMART client, reads the signed-in Patient, then requests that patient's observations.
