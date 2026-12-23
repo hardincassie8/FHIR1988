@@ -28,6 +28,7 @@ jobs:
       - name: Encrypt IPS and create hosted SMART Health Link
         env:
           FHIRFLY_API_KEY: ${{ secrets.FHIRFLY_API_KEY }}
+          IPS_BUNDLE_JSON: ${{ secrets.IPS_BUNDLE_JSON }}
         run: node scripts/create-addie-shl.mjs
 
       - name: Store the SHL as a Cloudflare Worker secret
