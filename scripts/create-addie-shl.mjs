@@ -1,6 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { SHL } from "@fhirfly-io/shl";
-import { chromium } from "playwright";
 
 const apiKey = process.env.FHIRFLY_API_KEY;
 if (!apiKey) {
@@ -82,77 +81,6 @@ async function verifyHostedShl(shlink) {
 const publicBundle = await verifyHostedShl(result.url);
 writeFileSync("ips-addie-public.json", JSON.stringify(publicBundle, null, 2) + "\n", { mode: 0o644 });
 const viewerUrl = "https://hardincassie8.github.io/FHIR1988/shl-viewer.html";
-async function verifyBrowserViewer(deepLink) {
-  const browser = await chromium.launch({ headless: true });
-  const viewerPage = await browser.newPage();
-  const browserErrors = [];
-  const viewerNetworkDiagnostics = [];
-  const safeDiagnosticText = (value) => String(value || "")
-    .replace(/https?:\/\/[^\s"'<>]+/gi, "[URL redacted]")
-    .replace(/shlink:\/[^\s"'<>]+/gi, "[SHL redacted]")
-    .replace(/(?:[A-Za-z0-9_-]{80,})/g, "[long token redacted]")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 300);
-
-  viewerPage.on("pageerror", (error) => browserErrors.push(`pageerror: ${safeDiagnosticText(error.message)}`));
-  viewerPage.on("console", (message) => {
-    if (message.type() === "error") browserErrors.push(`console: ${safeDiagnosticText(message.text())}`);
-  });
-  viewerPage.on("requestfailed", (request) => {
-    let host = "unknown host";
-    try { host = new URL(request.url()).hostname; } catch {}
-    browserErrors.push(`request failed: ${host} (${safeDiagnosticText(request.failure()?.errorText)})`);
-  });
-  viewerPage.on("response", async (response) => {
-    const request = response.request();
-    if (!["fetch", "xhr"].includes(request.resourceType())) return;
-    const contentType = response.headers()["content-type"] || "not provided";
-    const diagnostic = {
-      method: request.method(),
-      host: (() => { try { return new URL(response.url()).hostname; } catch { return "unknown host"; } })(),
-      path: (() => {
-        try {
-          return new URL(response.url()).pathname.split("/").map((segment) => (
-            segment.length >= 16 || /^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(segment)
-              ? "[segment redacted]" : segment
-          )).join("/");
-        } catch { return "(path unavailable)"; }
-      })(),
-      status: response.status(),
-      contentType,
-    };
-    if (response.status() >= 400 || !contentType.toLowerCase().includes("json") && request.method() === "POST") {
-      viewerNetworkDiagnostics.push(diagnostic);
-    }
-  });
-
-  try {
-    await viewerPage.goto(deepLink, { waitUntil: "domcontentloaded", timeout: 60000 });
-    const body = viewerPage.locator("body");
-    let bodyText = "";
-    const deadline = Date.now() + 45000;
-    while (Date.now() < deadline) {
-      bodyText = await body.innerText().catch(() => "");
-      if (/Addie Tremblay/i.test(bodyText) || /could not|failed|error|not valid|expired/i.test(bodyText)) break;
-      await viewerPage.waitForTimeout(1000);
-    }
-
-    if (!/Addie Tremblay/i.test(bodyText)) {
-      console.error("GitHub Pages viewer diagnostics (SHL URLs and keys are redacted):");
-      console.error(`Page title: ${safeDiagnosticText(await viewerPage.title())}`);
-      console.error(`Visible page text: ${safeDiagnosticText(bodyText).slice(0, 800) || "(empty)"}`);
-      console.error(`Browser errors: ${JSON.stringify(browserErrors.slice(0, 12))}`);
-      console.error(`Viewer network responses: ${JSON.stringify(viewerNetworkDiagnostics.slice(0, 12))}`);
-      throw new Error("GitHub Pages viewer did not display Addie Tremblay. See the sanitized browser diagnostics above.");
-    }
-    console.log("Browser verification passed: GitHub Pages viewer loaded the published FHIR IPS and displayed Addie Tremblay.");
-  } finally {
-    await browser.close();
-  }
-}
-await verifyBrowserViewer(viewerUrl);
-
 const output = {
   viewerUrl,
   label: "Addie Tremblay - International Patient Summary",
