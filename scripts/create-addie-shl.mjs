@@ -6,7 +6,9 @@ if (!apiKey) {
   throw new Error("FHIRFLY_API_KEY is missing. Add it as a GitHub Actions repository secret.");
 }
 
-const bundle = JSON.parse(readFileSync("ips-addie.json", "utf8"));
+const bundleJson = process.env.IPS_BUNDLE_JSON;
+if (!bundleJson) throw new Error("IPS_BUNDLE_JSON is missing. Add the FHIR document Bundle as a GitHub Actions repository secret.");
+const bundle = JSON.parse(bundleJson);
 if (bundle.resourceType !== "Bundle" || bundle.type !== "document") {
   throw new Error("ips-addie.json must be a FHIR document Bundle.");
 }
