@@ -60,7 +60,7 @@ export default {
       // A FHIR Patient may contain multiple name entries (for example, official
       // and usual names). Match the official/primary name rather than joining
       // every name together, which can incorrectly reject the right patient.
-      const normalizeName = value => String(value || "").toLowerCase().replace(/\\s+/g, " ").trim();
+      const normalizeName = value => String(value || "").toLowerCase().replace(/\s+/g, " ").trim();
       const names = Array.isArray(patient.name) ? patient.name : [];
       const hasExpectedName = names.some(n => {
         const structured = [...(n.given || []), n.family || ""].filter(Boolean).join(" ");
