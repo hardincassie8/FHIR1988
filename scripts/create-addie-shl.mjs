@@ -34,7 +34,6 @@ const result = await SHL.create({
   storage,
   label: "Addie Tremblay - International Patient Summary",
   expiresAt: "permanent",
-  mode: "direct",
 });
 
 if (typeof result.url !== "string" || !result.url.startsWith("shlink:/")) {
@@ -48,44 +47,35 @@ if (typeof result.url !== "string" || !result.url.startsWith("shlink:/")) {
  */
 async function verifyHostedShl(shlink) {
   const decoded = SHL.decode(shlink);
-  if (!decoded?.url || !decoded?.key) {
-    throw new Error("SHL verification failed: the generated link could not be decoded.");
-  }
+  if (!decoded?.url || !decoded?.key) throw new Error("SHL verification failed: generated link could not be decoded.");
+  if (decoded.flag.includes("U")) throw new Error("Expected a manifest-based SHL, but FHIRfly returned a direct link.");
 
-  if (!decoded.flag.includes("U")) {
-    throw new Error("SHL verification failed: the generated link is not using direct retrieval mode.");
-  }
+  const response = await fetch(decoded.url, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ recipient: "FHIR1988 GitHub Pages viewer", embeddedLengthMax: 0 }),
+  });
+  const type = response.headers.get("content-type") || "not provided";
+  if (!response.ok) throw new Error(`SHL manifest request returned HTTP ${response.status} (Content-Type: ${type}).`);
+  if (!type.toLowerCase().includes("json")) throw new Error(`SHL manifest returned unexpected content type (${type}).`);
 
-  let contentResponse;
-  try {
-    contentResponse = await fetch(decoded.url, { method: "GET" });
-  } catch (error) {
-    throw new Error(`SHL verification failed: direct content request could not connect (${error.message}).`);
-  }
+  const manifest = await response.json();
+  const file = (manifest.files || []).find((item) => String(item.contentType || "").toLowerCase().startsWith("application/fhir+json"));
+  if (!file) throw new Error("SHL manifest did not contain an application/fhir+json file.");
 
-  const contentType = contentResponse.headers.get("content-type") || "not provided";
-  if (!contentResponse.ok) {
-    throw new Error(`SHL verification failed: direct content returned HTTP ${contentResponse.status} (Content-Type: ${contentType}).`);
+  let jwe = file.embedded;
+  if (!jwe && file.location) {
+    const content = await fetch(file.location, { method: "GET" });
+    const contentType = content.headers.get("content-type") || "not provided";
+    if (!content.ok) throw new Error(`Encrypted IPS download returned HTTP ${content.status} (Content-Type: ${contentType}).`);
+    if (!contentType.toLowerCase().includes("jose")) throw new Error(`Encrypted IPS download returned unexpected content type (${contentType}).`);
+    jwe = await content.text();
   }
-  if (!contentType.toLowerCase().includes("jose")) {
-    throw new Error(`SHL verification failed: direct content returned an unexpected content type (${contentType}).`);
-  }
+  if (typeof jwe !== "string" || jwe.split(".").length !== 5 || jwe.split(".")[1] !== "") throw new Error("Manifest did not provide a valid compact JWE.");
 
-  const jwe = await contentResponse.text();
-  if (jwe.split(".").length !== 5 || jwe.split(".")[1] !== "") {
-    throw new Error("SHL verification failed: direct endpoint did not return a JWE compact serialization.");
-  }
-
-  let document;
-  try {
-    document = SHL.decrypt(jwe, decoded.key);
-  } catch (error) {
-    throw new Error(`SHL verification failed: direct content could not be decrypted (${error.message}).`);
-  }
-  if (document?.resourceType !== "Bundle" || document?.type !== "document") {
-    throw new Error("SHL verification failed: decrypted direct content was not a FHIR document Bundle.");
-  }
-  console.log("SHL verification passed: direct encrypted content retrieved, decrypted, and FHIR document Bundle validated.");
+  const document = SHL.decrypt(jwe, decoded.key);
+  if (document?.resourceType !== "Bundle" || document?.type !== "document") throw new Error("Decrypted content was not a FHIR document Bundle.");
+  console.log("SHL verification passed: manifest retrieved, encrypted IPS downloaded, decrypted, and FHIR document Bundle validated.");
 }
 
 await verifyHostedShl(result.url);
