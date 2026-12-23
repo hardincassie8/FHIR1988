@@ -239,6 +239,24 @@ async function verifyBrowserViewer(shlink, deepLink) {
       const diagnostic = {
         method: request.method(),
         host: (() => { try { return new URL(response.url()).hostname; } catch { return "unknown host"; } })(),
+        // Keep the route useful for debugging while omitting query strings and
+        // redacting likely identifiers or tokens embedded in path segments.
+        path: (() => {
+          try {
+            return new URL(response.url()).pathname
+              .split("/")
+              .map((segment) => (
+                segment.length >= 16
+                || /^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(segment)
+                || /^(shl|token|key)[_-]/i.test(segment)
+                  ? "[segment redacted]"
+                  : segment
+              ))
+              .join("/");
+          } catch {
+            return "(path unavailable)";
+          }
+        })(),
         status: response.status(),
         contentType,
       };
