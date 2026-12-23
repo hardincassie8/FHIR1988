@@ -23,7 +23,8 @@ jobs:
           node-version: 22
 
       - name: Install FHIRfly SHL SDK
-        run: npm install --no-save --no-package-lock @fhirfly-io/shl
+        run: npm install --no-save --no-package-lock @fhirfly-io/shl playwright
+          npx playwright install --with-deps chromium
 
       - name: Encrypt IPS and create hosted SMART Health Link
         env:
