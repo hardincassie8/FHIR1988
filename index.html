@@ -152,9 +152,8 @@
       document.getElementById("signed-out").hidden = true;
     }
 
-    // Show the encrypted SHL only when the signed-in record matches Addie Tremblay.
-    // The generated viewer URL is published by the manual GitHub Actions workflow.
-    function configureIpsSharing(patient) {
+    // The signed-in SMART session is verified by the Cloudflare Worker before it returns the private SHL.
+    function configureIpsSharing(client, patient) {
       var name = formatName(patient).toLowerCase().replace(/\s+/g, " ").trim();
       var isAddie = name === "addie tremblay" && patient.birthDate === "1992-03-30";
       var share = document.getElementById("ips-share");
@@ -163,34 +162,43 @@
 
       var qrNode = document.getElementById("ips-qr");
       var qrStatus = document.getElementById("shl-qr-status");
-      fetch("./shl-addie-link.json", { cache: "no-store" })
-        .then(function (response) {
-          if (!response.ok) throw new Error("The patient summary viewer has not been published yet.");
-          return response.json();
-        })
-        .then(function (data) {
-          if (!data || typeof data.viewerUrl !== "string"
-            || !data.viewerUrl.startsWith("https://hardincassie8.github.io/FHIR1988/shl-viewer.html#shlink:/")) {
-            throw new Error("The published SMART Health Link file is not valid.");
-          }
-          var viewerLink = document.getElementById("shl-viewer-link");
-          viewerLink.href = data.viewerUrl;
-          viewerLink.hidden = false;
-          document.getElementById("shl-link-separator").hidden = false;
-          qrStatus.textContent = "Scan to open the encrypted patient summary. The document is decrypted in the browser; no sign-in or app installation is required.";
-          if (window.QRCode) {
-            qrNode.textContent = "";
-            new QRCode(qrNode, { text: data.viewerUrl, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
-          } else {
-            throw new Error("The QR code library could not load. Use the Open encrypted IPS viewer link instead.");
-          }
-        })
-        .catch(function (error) {
-          qrStatus.textContent = "The encrypted link is not ready yet. Run the Create Addie SMART Health Link workflow in GitHub Actions.";
-          var errorNode = document.getElementById("ips-share-error");
-          errorNode.hidden = false;
-          errorNode.textContent = error.message || "The encrypted sharing link could not be loaded.";
-        });
+      var errorNode = document.getElementById("ips-share-error");
+      var workerUrl = "PASTE_YOUR_CLOUDFLARE_WORKER_URL_HERE";
+      var token = client.state && client.state.tokenResponse && client.state.tokenResponse.access_token;
+      var fhirBase = client.state && client.state.serverUrl;
+      var patientId = patient.id || client.patient.id;
+      if (!token || !fhirBase || !patientId) {
+        errorNode.hidden = false;
+        errorNode.textContent = "The signed-in SMART session did not provide the information needed to verify this patient.";
+        return;
+      }
+      qrStatus.textContent = "Verifying the signed-in patient and loading the encrypted sharing link…";
+      fetch(workerUrl.replace(/\/$/, "") + "/link", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+        body: JSON.stringify({ fhirBase: fhirBase, patientId: patientId })
+      }).then(function (response) {
+        if (!response.ok) throw new Error("The secure sharing service could not verify this patient (HTTP " + response.status + ").");
+        return response.json();
+      }).then(function (data) {
+        if (!data || typeof data.viewerUrl !== "string"
+          || !data.viewerUrl.startsWith("https://hardincassie8.github.io/FHIR1988/shl-viewer.html#shlink:/")) {
+          throw new Error("The secure sharing service returned an invalid link.");
+        }
+        var viewerLink = document.getElementById("shl-viewer-link");
+        viewerLink.href = data.viewerUrl;
+        viewerLink.hidden = false;
+        document.getElementById("shl-link-separator").hidden = false;
+        qrStatus.textContent = "Scan to open the encrypted patient summary. No sign-in or app installation is required for the recipient.";
+        if (!window.QRCode) throw new Error("The QR code library could not load.");
+        qrNode.textContent = "";
+        new QRCode(qrNode, { text: data.viewerUrl, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+      }).catch(function (error) {
+        qrStatus.textContent = "The encrypted link is not available.";
+        errorNode.hidden = false;
+        errorNode.textContent = error.message || "The encrypted sharing link could not be loaded.";
+      });
     }
 
     // Waits for the authorized SMART client, reads the signed-in Patient, then requests that patient's observations.
@@ -199,7 +207,7 @@
       .then(function (client) {
         return client.patient.read().then(function (patient) {
           showPatient(patient);
-          configureIpsSharing(patient);
+          configureIpsSharing(client, patient);
           document.getElementById("signed-out").hidden = true;
           document.getElementById("record").hidden = false;
           document.getElementById("loading").hidden = false;
