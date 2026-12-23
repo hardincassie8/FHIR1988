@@ -138,16 +138,26 @@ async function verifyBrowserViewer(shlink, deepLink) {
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
   const browserErrors = [];
-  page.on("pageerror", () => browserErrors.push("browser JavaScript error"));
-  page.on("console", (message) => {
-    if (message.type() === "error") browserErrors.push("browser console error");
+  const safeDiagnosticText = (value) => String(value || "")
+    .replace(/https?:\\/\\/[^\\s"'<>]+/gi, "[URL redacted]")
+    .replace(/shlink:\\/[^\\s"'<>]+/gi, "[SHL redacted]")
+    .replace(/(?:[A-Za-z0-9_-]{80,})/g, "[long token redacted]")
+    .replace(/\\s+/g, " ")
+    .trim()
+    .slice(0, 300);
+  page.on("pageerror", (error) => {
+    browserErrors.push(`pageerror: ${safeDiagnosticText(error.message)}`);
   });
-
-  try {
-    await page.goto("https://fhirfly.io/shl/viewer", {
-      waitUntil: "domcontentloaded",
-      timeout: 45000,
-    });
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      browserErrors.push(`console: ${safeDiagnosticText(message.text())}`);
+    }
+  });
+  page.on("requestfailed", (request) => {
+    let host = "unknown host";
+    try { host = new URL(request.url()).hostname; } catch {}
+    browserErrors.push(`request failed: ${host} (${safeDiagnosticText(request.failure()?.errorText)})`);
+  });
 
     // A JSON POST from this origin causes Chromium to perform any required
     // CORS preflight automatically. A CORS rejection is surfaced as fetch failure.
@@ -205,19 +215,38 @@ async function verifyBrowserViewer(shlink, deepLink) {
     // Open the exact deep link in the actual FHIRfly viewer. This checks the
     // viewer's own parsing, manifest retrieval, content retrieval, and decryption.
     await page.goto(deepLink, { waitUntil: "domcontentloaded", timeout: 45000 });
-    await page.waitForTimeout(10000);
-    const bodyText = await page.locator("body").innerText().catch(() => "");
+    const viewerBody = page.locator("body");
+    let bodyText = "";
+    const viewerDeadline = Date.now() + 30000;
+    while (Date.now() < viewerDeadline) {
+      bodyText = await viewerBody.innerText().catch(() => "");
+      if (/Addie Tremblay/i.test(bodyText)
+        || /failed to retrieve|failed to decrypt|unexpected token|could not decrypt|unable to decrypt/i.test(bodyText)) {
+        break;
+      }
+      await page.waitForTimeout(1000);
+    }
+
+    const pageTitle = await page.title().catch(() => "(title unavailable)");
     const viewerFailure = /failed to retrieve|failed to decrypt|unexpected token|could not decrypt|unable to decrypt/i.test(bodyText);
-    if (viewerFailure) {
-      throw new Error("FHIRfly browser viewer displayed a retrieval/decryption error after the browser manifest request succeeded. Check the FHIRfly viewer's own network requests.");
+    if (viewerFailure || !/Addie Tremblay/i.test(bodyText)) {
+      const safeTitle = safeDiagnosticText(pageTitle) || "(empty)";
+      const safeBody = safeDiagnosticText(bodyText).slice(0, 800) || "(no visible page text)";
+      const safeErrors = browserErrors.slice(0, 12);
+      console.error("FHIRfly viewer diagnostics (URLs, SHL links, and long tokens are redacted):");
+      console.error(`Page title: ${safeTitle}`);
+      console.error(`Visible page text: ${safeBody}`);
+      console.error(`Browser errors (${browserErrors.length} total): ${JSON.stringify(safeErrors)}`);
+      if (viewerFailure) {
+        throw new Error("FHIRfly browser viewer displayed a retrieval/decryption error. See the sanitized page and browser diagnostics above.");
+      }
+      throw new Error("FHIRfly viewer did not display the expected patient name within 30 seconds. See the sanitized page and browser diagnostics above.");
     }
-    if (!/Addie Tremblay/i.test(bodyText)) {
-      throw new Error("FHIRfly viewer did not display the expected patient name after loading.");
-    }
+
     if (browserErrors.length) {
-      console.log(`Browser diagnostics: ${browserErrors.length} browser console/runtime error(s) observed; message details omitted to avoid exposing link data.`);
+      console.log(`Browser diagnostics (${browserErrors.length}): ${JSON.stringify(browserErrors.slice(0, 12))}`);
     }
-    console.log(`Browser verification passed: manifest HTTP ${manifestCheck.status}, Content-Type ${manifestCheck.contentType}, ${manifestCheck.fileCount} file(s); FHIRfly viewer did not display a known retrieval/decryption error.`);
+    console.log(`Browser verification passed: manifest HTTP ${manifestCheck.status}, Content-Type ${manifestCheck.contentType}, ${manifestCheck.fileCount} file(s); patient name appeared in the FHIRfly viewer.`);
   } finally {
     await browser.close();
   }
