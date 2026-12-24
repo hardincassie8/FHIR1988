@@ -10,8 +10,9 @@ if (!accountId || !apiToken) throw new Error("CLOUDFLARE_ACCOUNT_ID and CLOUDFLA
 if (!/^[a-f0-9]{32}$/i.test(accountId)) throw new Error("CLOUDFLARE_ACCOUNT_ID must be a 32-character account ID.");
 if (!/^https:\/\/(?:[a-z0-9-]+\.)+workers\.dev$/.test(workerBaseUrl)) throw new Error("CLOUDFLARE_WORKER_URL must be an HTTPS workers.dev URL without a trailing slash.");
 
-const bundleJson = process.env.IPS_BUNDLE_JSON;
-if (!bundleJson) throw new Error("IPS_BUNDLE_JSON is missing. Add the FHIR document Bundle as a GitHub Actions repository secret.");
+const bundleFile = process.env.IPS_BUNDLE_FILE;
+const bundleJson = bundleFile ? readFileSync(bundleFile, "utf8") : process.env.IPS_BUNDLE_JSON;
+if (!bundleJson) throw new Error("Set IPS_BUNDLE_FILE or IPS_BUNDLE_JSON to the FHIR document Bundle.");
 const bundle = JSON.parse(bundleJson);
 if (bundle.resourceType !== "Bundle" || bundle.type !== "document") throw new Error("ips-addie.json must be a FHIR document Bundle.");
 
