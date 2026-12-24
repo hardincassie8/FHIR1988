@@ -32,6 +32,54 @@ function replaceReferences(value) {
 }
 replaceReferences(bundle);
 
+// FHIR Coding has a "display" element, not a "text" element. The
+// human-readable text belongs on the surrounding CodeableConcept.
+const loincDisplays = new Map([
+  ["30954-2", "Relevant diagnostic tests/laboratory data note"],
+  ["8716-3", "Vital signs note"],
+  ["2085-9", "Cholesterol in HDL [Mass/volume] in Serum or Plasma"],
+  ["13457-7", "Cholesterol in LDL [Mass/volume] in Serum or Plasma by calculation"],
+]);
+function normalizeCodings(value) {
+  if (Array.isArray(value)) {
+    for (const item of value) normalizeCodings(item);
+  } else if (value && typeof value === "object") {
+    if (typeof value.system === "string" && typeof value.code === "string") {
+      delete value.text;
+      if (value.system === "http://loinc.org" && loincDisplays.has(value.code)) {
+        value.display = loincDisplays.get(value.code);
+      }
+    }
+    for (const child of Object.values(value)) normalizeCodings(child);
+  }
+}
+normalizeCodings(bundle);
+
+// IPS laboratory result observations require a performer. Use a synthetic
+// Organization resource rather than incorrectly referencing the author Device.
+const observations = bundle.entry
+  .map(entry => entry.resource)
+  .filter(resource => resource?.resourceType === "Observation");
+let performerEntry = bundle.entry.find(entry => entry.resource?.resourceType === "Organization");
+if (!performerEntry) {
+  const fullUrl = "urn:uuid:" + randomUUID();
+  performerEntry = {
+    fullUrl,
+    resource: {
+      resourceType: "Organization",
+      id: "addie-synthetic-laboratory",
+      active: true,
+      name: "Synthetic Demonstration Laboratory",
+    },
+  };
+  bundle.entry.push(performerEntry);
+}
+for (const observation of observations) {
+  if (!Array.isArray(observation.performer) || observation.performer.length === 0) {
+    observation.performer = [{ reference: performerEntry.fullUrl, display: "Synthetic Demonstration Laboratory" }];
+  }
+}
+
 const fullUrls = new Set();
 for (const entry of bundle.entry) {
   if (typeof entry.fullUrl !== "string" || fullUrls.has(entry.fullUrl)) {
