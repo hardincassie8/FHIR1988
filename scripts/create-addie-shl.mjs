@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+
 import { readFileSync, writeFileSync, rmSync } from "node:fs";
 import { SHL } from "@fhirfly-io/shl";
 
@@ -6,6 +6,8 @@ const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
 const apiToken = process.env.CLOUDFLARE_API_TOKEN;
 const workerName = process.env.CLOUDFLARE_WORKER_NAME || "fhir1988-shl-proxy";
 const workerBaseUrl = process.env.CLOUDFLARE_WORKER_URL || "https://fhir1988-shl-proxy.cmbrown8869.workers.dev";
+const uploadToken = process.env.SHL_UPLOAD_TOKEN;
+if (!uploadToken || !/^[A-Za-z0-9_-]{43,}$/.test(uploadToken)) throw new Error("SHL_UPLOAD_TOKEN must be configured as a GitHub Actions secret containing at least 32 random bytes encoded as base64url.");
 if (!accountId || !apiToken) throw new Error("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are required.");
 if (!/^[a-f0-9]{32}$/i.test(accountId)) throw new Error("CLOUDFLARE_ACCOUNT_ID must be a 32-character account ID.");
 if (!/^https:\/\/(?:[a-z0-9-]+\.)+workers\.dev$/.test(workerBaseUrl)) throw new Error("CLOUDFLARE_WORKER_URL must be an HTTPS workers.dev URL without a trailing slash.");
@@ -37,18 +39,6 @@ async function setWorkerSecret(name, value) {
     throw new Error(`Could not set Worker secret ${name} (HTTP ${response.status}): ${message}`);
   }
 }
-async function deleteWorkerSecret(name) {
-  const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/scripts/${workerName}/secrets/${name}`, {
-    method: "DELETE",
-    headers: { Authorization: `Bearer ${apiToken}` },
-  });
-  if (response.status === 404) return;
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok || result.success !== true) throw new Error(`Could not remove temporary Worker secret ${name} (HTTP ${response.status}).`);
-}
-const uploadToken = randomBytes(32).toString("base64url");
-await setWorkerSecret("SHL_UPLOAD_TOKEN", uploadToken);
-
 class CloudflareR2Storage {
   constructor() { this.baseUrl = workerBaseUrl + "/shl"; }
   async store(key, content) {
@@ -107,6 +97,5 @@ try {
   writeFileSync(".shl-viewer-url", "stored-as-worker-secret\n", { mode: 0o600 });
   console.log("Created the R2-backed SMART Health Link and stored its viewer URL as a Cloudflare Worker secret.");
 } finally {
-  await deleteWorkerSecret("SHL_UPLOAD_TOKEN");
   rmSync(".shl-viewer-url", { force: true });
 }
