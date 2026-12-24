@@ -73,7 +73,8 @@ export default {
 
     if (url.pathname === "/admin/delete") {
       if (request.method !== "DELETE") return new Response("Method not allowed.", { status: 405 });
-      if (!authorizedUpload(request, env)) return new Response("Unauthorized.", { status: 401 });
+      const authFailure = uploadAuthorizationFailure(request, env);
+      if (authFailure) return new Response(authFailure, { status: 401 });
       const prefix = url.searchParams.get("prefix") || "";
       if (!/^[A-Za-z0-9_-]{1,128}\/$/.test(prefix)) return new Response("Invalid SHL prefix.", { status: 400 });
       if (!env.SHL_BUCKET) return new Response("R2 bucket binding SHL_BUCKET is missing.", { status: 503 });
