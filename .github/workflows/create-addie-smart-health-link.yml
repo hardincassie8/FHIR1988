@@ -22,14 +22,39 @@ jobs:
         with:
           node-version: 22
 
+      - name: Set up Java for the HL7 FHIR Validator
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
       - name: Install FHIRfly SHL SDK
         run: npm install --no-save --no-package-lock @fhirfly-io/shl
 
-      - name: Encrypt IPS, store encrypted files in Cloudflare R2, and verify retrieval
+      - name: Normalize IPS Bundle internal UUID references
         env:
           IPS_BUNDLE_JSON: ${{ secrets.IPS_BUNDLE_JSON }}
+        run: node scripts/prepare-ips-bundle.mjs
+
+      - name: Download HL7 FHIR Validator
+        run: curl --fail --silent --show-error --location https://github.com/hapifhir/org.hl7.fhir.core/releases/latest/download/validator_cli.jar --output validator_cli.jar
+
+      - name: Validate Bundle against FHIR R4 and HL7 IPS 2.0.1
+        run: >-
+          java -jar validator_cli.jar .ips-bundle.normalized.json
+          -version 4.0.1
+          -ig hl7.fhir.uv.ips#2.0.1
+          -profile http://hl7.org/fhir/uv/ips/StructureDefinition/Bundle-uv-ips
+
+      - name: Encrypt validated IPS, store encrypted files in Cloudflare R2, and verify retrieval
+        env:
+          IPS_BUNDLE_FILE: .ips-bundle.normalized.json
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_WORKER_NAME: fhir1988-shl-proxy
           CLOUDFLARE_WORKER_URL: https://fhir1988-shl-proxy.cmbrown8869.workers.dev
         run: node scripts/create-addie-shl.mjs
+
+      - name: Remove temporary validation files
+        if: always()
+        run: rm -f .ips-bundle.normalized.json validator_cli.jar
