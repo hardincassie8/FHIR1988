@@ -36,10 +36,12 @@ function validShlKey(key) {
   return typeof key === "string"
     && /^[A-Za-z0-9_-]{1,128}\/(?:content\.jwe|manifest\.json|metadata\.json)$/.test(key);
 }
-function authorizedUpload(request, env) {
+function uploadAuthorizationFailure(request, env) {
+  if (!env.SHL_UPLOAD_TOKEN) return "Worker is missing the SHL_UPLOAD_TOKEN secret binding.";
   const value = request.headers.get("Authorization") || "";
   const supplied = value.startsWith("Bearer ") ? value.slice(7) : "";
-  return Boolean(env.SHL_UPLOAD_TOKEN && supplied && supplied === env.SHL_UPLOAD_TOKEN);
+  if (!supplied) return "Worker did not receive the upload Authorization header.";
+  return supplied === env.SHL_UPLOAD_TOKEN ? null : "Upload token did not match the Worker secret.";
 }
 function r2Headers(object, fallbackType) {
   const headers = new Headers({
@@ -59,7 +61,7 @@ export default {
     // This route is protected by a short-lived secret and accepts only known SHL files.
     if (url.pathname === "/admin/store") {
       if (request.method !== "POST") return new Response("Method not allowed.", { status: 405 });
-      if (!authorizedUpload(request, env)) return new Response("Unauthorized.", { status: 401 });
+      const authFailure = uploadAuthorizationFailure(request, env);\n      if (authFailure) return new Response(authFailure, { status: 401 });
       const key = url.searchParams.get("key") || "";
       if (!validShlKey(key)) return new Response("Invalid SHL object key.", { status: 400 });
       if (!env.SHL_BUCKET) return new Response("R2 bucket binding SHL_BUCKET is missing.", { status: 503 });
