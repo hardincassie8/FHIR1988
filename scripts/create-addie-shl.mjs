@@ -79,7 +79,10 @@ class CloudflareR2Storage {
       headers: { Authorization: "Bearer " + uploadToken, "Content-Type": "application/octet-stream" },
       body: content,
     });
-    if (!response.ok) throw new Error(`Cloudflare R2 upload failed for ${key.split("/").pop()} (HTTP ${response.status}).`);
+    if (!response.ok) {
+      const detail = (await response.text().catch(() => "")).slice(0, 300);
+      throw new Error(`Cloudflare R2 upload failed for ${key.split("/").pop()} (HTTP ${response.status}): ${detail || "No response body."}`);
+    }
   }
   async delete(prefix) {
     if (!/^[A-Za-z0-9_-]{1,128}\/$/.test(prefix)) throw new Error("The SHL SDK requested an unexpected delete prefix.");
