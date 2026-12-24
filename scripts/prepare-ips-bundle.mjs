@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 
 const source = process.env.IPS_BUNDLE_JSON;
 if (!source) throw new Error("IPS_BUNDLE_JSON is required.");
