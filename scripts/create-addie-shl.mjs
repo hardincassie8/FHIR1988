@@ -25,26 +25,6 @@ if (!composition || !patient || patientName !== "Addie Tremblay" || patient.birt
   throw new Error("The IPS did not match the expected Addie Tremblay document (female, DOB 1992-03-30, 12 observations). No link was created.");
 }
 
-async function deployLatestWorkerVersion() {
-  const headers = { Authorization: `Bearer ${apiToken}` };
-  const versionsResponse = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/scripts/${workerName}/versions?per_page=1`, { headers });
-  const versionsResult = await versionsResponse.json().catch(() => ({}));
-  const latestVersionId = versionsResult.result?.items?.[0]?.id;
-  if (!versionsResponse.ok || versionsResult.success !== true || !latestVersionId) {
-    throw new Error(`Could not find the latest Worker version to deploy (HTTP ${versionsResponse.status}).`);
-  }
-
-  const deploymentResponse = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/scripts/${workerName}/deployments`, {
-    method: "POST",
-    headers: { ...headers, "Content-Type": "application/json" },
-    body: JSON.stringify({ strategy: "percentage", versions: [{ percentage: 100, version_id: latestVersionId }] }),
-  });
-  const deploymentResult = await deploymentResponse.json().catch(() => ({}));
-  if (!deploymentResponse.ok || deploymentResult.success !== true) {
-    const message = Array.isArray(deploymentResult.errors) ? deploymentResult.errors.map(error => error.message).join("; ") : "Cloudflare rejected the deployment.";
-    throw new Error(`Could not deploy Worker version ${latestVersionId} (HTTP ${deploymentResponse.status}): ${message}`);
-  }
-}
 async function setWorkerSecret(name, value) {
   const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/scripts/${workerName}/secrets`, {
     method: "PUT",
@@ -56,7 +36,6 @@ async function setWorkerSecret(name, value) {
     const message = Array.isArray(result.errors) ? result.errors.map(error => error.message).join("; ") : "Cloudflare rejected the secret update.";
     throw new Error(`Could not set Worker secret ${name} (HTTP ${response.status}): ${message}`);
   }
-  await deployLatestWorkerVersion();
 }
 async function deleteWorkerSecret(name) {
   const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/scripts/${workerName}/secrets/${name}`, {
@@ -66,7 +45,6 @@ async function deleteWorkerSecret(name) {
   if (response.status === 404) return;
   const result = await response.json().catch(() => ({}));
   if (!response.ok || result.success !== true) throw new Error(`Could not remove temporary Worker secret ${name} (HTTP ${response.status}).`);
-  await deployLatestWorkerVersion();
 }
 const uploadToken = randomBytes(32).toString("base64url");
 await setWorkerSecret("SHL_UPLOAD_TOKEN", uploadToken);
