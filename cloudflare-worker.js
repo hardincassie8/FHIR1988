@@ -61,7 +61,8 @@ export default {
     // This route is protected by a short-lived secret and accepts only known SHL files.
     if (url.pathname === "/admin/store") {
       if (request.method !== "POST") return new Response("Method not allowed.", { status: 405 });
-      const authFailure = uploadAuthorizationFailure(request, env);\n      if (authFailure) return new Response(authFailure, { status: 401 });
+      const authFailure = uploadAuthorizationFailure(request, env);
+      if (authFailure) return new Response(authFailure, { status: 401 });
       const key = url.searchParams.get("key") || "";
       if (!validShlKey(key)) return new Response("Invalid SHL object key.", { status: 400 });
       if (!env.SHL_BUCKET) return new Response("R2 bucket binding SHL_BUCKET is missing.", { status: 503 });
