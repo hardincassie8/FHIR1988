@@ -8,7 +8,7 @@ const workerName = process.env.CLOUDFLARE_WORKER_NAME || "fhir1988-shl-proxy";
 const workerBaseUrl = process.env.CLOUDFLARE_WORKER_URL || "https://fhir1988-shl-proxy.cmbrown8869.workers.dev";
 if (!accountId || !apiToken) throw new Error("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are required.");
 if (!/^[a-f0-9]{32}$/i.test(accountId)) throw new Error("CLOUDFLARE_ACCOUNT_ID must be a 32-character account ID.");
-if (!/^https:\/\/[a-z0-9-]+\.workers\.dev$/.test(workerBaseUrl)) throw new Error("CLOUDFLARE_WORKER_URL must be the HTTPS workers.dev URL without a trailing slash.");
+if (!/^https:\/\/(?:[a-z0-9-]+\.)+workers\.dev$/.test(workerBaseUrl)) throw new Error("CLOUDFLARE_WORKER_URL must be an HTTPS workers.dev URL without a trailing slash.");
 
 const bundleJson = process.env.IPS_BUNDLE_JSON;
 if (!bundleJson) throw new Error("IPS_BUNDLE_JSON is missing. Add the FHIR document Bundle as a GitHub Actions repository secret.");
