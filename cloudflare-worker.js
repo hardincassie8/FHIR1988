@@ -157,9 +157,13 @@ export default {
     if (request.method === "GET" && parts.length === 2 && parts[1] === "content") {
       const object = await env.SHL_BUCKET.get(R2_PREFIX + shlId + "/content.jwe");
       if (!object) return new Response("Encrypted SHL content not found.", { status: 404, headers });
+      const contentHeaders = new Headers(headers);
+      for (const [name, value] of r2Headers(object, "application/jose")) {
+        contentHeaders.set(name, value);
+      }
       return new Response(object.body, {
         status: 200,
-        headers: { ...Object.fromEntries(headers), ...Object.fromEntries(r2Headers(object, "application/jose")) },
+        headers: contentHeaders,
       });
     }
 
