@@ -51,6 +51,7 @@ jobs:
           IPS_BUNDLE_FILE: .ips-bundle.normalized.json
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SHL_UPLOAD_TOKEN: ${{ secrets.SHL_UPLOAD_TOKEN }}
           CLOUDFLARE_WORKER_NAME: fhir1988-shl-proxy
           CLOUDFLARE_WORKER_URL: https://fhir1988-shl-proxy.cmbrown8869.workers.dev
         run: node scripts/create-addie-shl.mjs
