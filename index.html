@@ -274,28 +274,42 @@
       }
 
       var codes = ["8302-2", "29463-7", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
+      // Keep each LOINC search independent. A failure for one result type must not
+      // discard successful Observation searches for the other result types.
       var requests = codes.map(function (code) {
         var token = "http://loinc.org|" + code;
         var count = 100;
         var query = "Observation?patient=" + encodeURIComponent(patientId)
           + "&code=" + encodeURIComponent(token)
           + "&_sort=-date&_count=" + count;
-        return fetchAllObservationPages(client, query);
+        return fetchAllObservationPages(client, query).then(
+          function (resources) { return { resources: resources, error: null }; },
+          function (error) { return { resources: [], error: error }; }
+        );
       });
 
       return Promise.all(requests).then(function (results) {
         var observations = [];
-        results.forEach(function (resources) {
-          resources.forEach(function (resource) {
+        var failedSearches = 0;
+        results.forEach(function (result) {
+          if (result.error) failedSearches += 1;
+          result.resources.forEach(function (resource) {
             if (resource && resource.resourceType === "Observation") {
               observations.push(resource);
             }
           });
         });
+
         renderResults(observations, patient);
-      }).catch(function () {
+        if (failedSearches === codes.length) {
+          showObservationError(new Error("We could not retrieve any of the requested results. Your patient information is still available. Please try signing in again later."));
+        } else if (failedSearches > 0) {
+          showObservationError(new Error("Some result searches could not be completed. The tables show any results that were retrieved successfully."));
+        }
+      }).catch(function (error) {
         renderResults([], patient);
-        showObservationError(new Error("We could not load recent results right now. Your patient information is still available. Please try signing in again later."));
+        showObservationError(new Error("We could not load recent results right now. Your patient information is still available. "
+          + (error && error.message ? error.message : "Please try signing in again later.")));
       }).then(function () {
         document.getElementById("loading").hidden = true;
       });
