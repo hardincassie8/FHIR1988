@@ -1,109 +1,140 @@
 # SMART on FHIR Patient Record App
 
-A lightweight, patient-facing SMART on FHIR application built with plain HTML, CSS, and JavaScript. It is hosted as a static website on GitHub Pages and connects to the SMART Health IT FHIR R4 sandbox.
+A patient-facing SMART on FHIR demonstration built with HTML, CSS, and vanilla JavaScript. The app is hosted on GitHub Pages and connects to the SMART Health IT FHIR R4 sandbox.
 
-The app demonstrates how a patient can authorize access to a FHIR record and view selected information from that record in a simple, readable interface. It is an educational demonstration, not a production electronic health record or a medical decision-making tool.
+**Live app:** https://hardincassie8.github.io/FHIR1988/  
+**Starting/sign-in page:** https://hardincassie8.github.io/FHIR1988/launch.html  
+**Repository:** https://github.com/hardincassie8/FHIR1988
 
-**Live app:** https://hardincassie8.github.io/FHIR1988/
+This README supports the Fall 2026 Break the Code credential demonstration. The recording must still show the app working and explain the requirements; this document does not replace the recording.
 
-## What the app does
+## Reviewer launch instructions
 
-After a patient signs in through the SMART sandbox, the app:
-
-1. Reads the signed-in patient's demographic information.
-2. Retrieves that patient's supported FHIR Observation resources.
-3. Displays height, weight, and blood pressure in a date-based table.
-4. Displays HDL and LDL laboratory results in a second date-based table.
-5. Shows measurements with their units and formats height and weight as whole numbers.
-6. Follows FHIR search pagination so results can be collected when the server returns more than one page.
-
-The two result tables use the same three most recent dates represented by the patient's HDL and LDL observations. Measurements are displayed in rows and dates in columns. If a measurement is not available for a date, the app displays a dash.
-
-### Information displayed
-
-| Section | Information | FHIR resource and LOINC codes |
-| --- | --- | --- |
-| Patient information | Name, gender, birth date, and calculated age | `Patient` |
-| Height, Weight, and Vital Signs | Height, weight, and blood pressure | `Observation`: height `8302-2`, weight `29463-7`, blood pressure panel `85354-9`, systolic `8480-6`, diastolic `8462-4` |
-| Laboratory Results | HDL and LDL cholesterol | `Observation`: HDL `2085-9`, LDL `13457-7` |
-
-The app reads the patient selected during the SMART authorization process. Observation searches are scoped to that signed-in patient's ID. It does not display a general list of sandbox patients.
-
-## How sign-in works
+The app uses a SMART standalone patient launch. No local installation or build step is needed.
 
 1. Open the [patient sign-in page](https://hardincassie8.github.io/FHIR1988/launch.html).
-2. Select **Browse patients**. This opens the SMART Health IT patient browser in a separate window.
-3. Search the available sandbox patients and select the patient you want to use.
-4. Submit the selection in the patient browser. The sign-in page uses that patient's ID to start SMART authorization.
-5. If your browser blocks the patient browser window, allow popups for the app and try again.
-6. The SMART sandbox completes authorization and redirects back to `index.html`.
-7. The app restores the authorized connection and reads the selected patient's record and supported observations.
+2. Select **Browse patients**. A separate SMART Health IT patient-browser window opens.
+3. Search for and select a patient in the R4 sandbox, then submit the selection in the patient-browser window.
+4. Return to the app tab. The app starts SMART authorization for the selected patient and redirects to the patient-record page after authorization.
+5. If the patient-browser window does not open, allow popups for the GitHub Pages site and select **Browse patients** again.
+6. Wait for the patient demographics and observation tables to load.
 
-The patient picker is intended to let you search the broader sandbox patient collection instead of relying on the sandbox sign-in dropdown, which only shows a limited set of patients. The app displays the record for the patient you selected; it does not display a list of all patients inside the patient-record page.
+For the patient-sharing demonstration, select the Addie Tremblay record with date of birth **March 30, 1992**. The **Share patient summary** section is only available for this matching patient. Other selected patients can use the patient record viewer but will not see Addie's sharing section.
 
-The app uses the `fhirclient` JavaScript library from a CDN and the SMART standalone launch flow. The requested read scopes include:
+**Successful launch:** the patient-record page shows the selected patient's name, gender, birth date, age, and the available observation tables. For Addie Tremblay, it also verifies the SMART session with the sharing Worker and displays the encrypted SMART Health Link QR code when the link is configured.
 
-- `patient/Patient.read`
-- `patient/Observation.read`
-- `patient/AllergyIntolerance.read`
-- `patient/Condition.read`
-- `patient/MedicationRequest.read`
-- `patient/Immunization.read`
+The app does not use an EHR launch. The patient-browser selection supplies the patient ID used to build the SMART sandbox issuer URL. The SMART Health IT sandbox provides the authorization service and FHIR R4 endpoint.
 
-The current page displays patient demographics and selected observations. The additional scopes are included in the authorization request for the SMART launch demonstration; they do not mean those additional resource types are currently shown in the interface.
+## Requirement 1: Working app and clear purpose
 
-## SMART configuration and authorization explained
+This app is intended for patients and demonstrates a simple way to view selected information from a FHIR record after authorizing access. It addresses the problem of health information being difficult for patients to review and share across systems.
 
-The SMART settings below are configured in `launch.html`. In plain language, they tell the SMART server which app is requesting access, which patient sign-in flow to use, what information the app wants permission to read, and where the browser should return after sign-in.
+After sign-in, the patient can:
+- View demographic information from the FHIR Patient resource.
+- Review height, weight, and blood pressure observations.
+- Review HDL and LDL laboratory observations.
+- Compare available results by date in responsive tables.
+- For the configured Addie demonstration patient, open a patient summary through an encrypted SMART Health Link and QR code.
 
-| Setting or function | What it means | How this app uses it |
+The app extends a basic SMART launch by adding a patient-record view, patient-specific observation retrieval, date-based result tables, pagination handling, responsive mobile styling, and a patient-controlled sharing demonstration.
+
+## Requirement 2: FHIR data retrieval and use
+
+**Sandbox and version:** SMART Health IT R4 sandbox.
+
+**FHIR resources used by the displayed app:**
+
+| Resource | Information used | Purpose |
 | --- | --- | --- |
-| Launch type | The kind of SMART sign-in being started. | The app uses a standalone patient launch. The patient first chooses a record in the SMART Health IT patient browser, and the app starts authorization for that selected patient. |
-| Issuer (`iss`) | The address of the FHIR server that provides the records and SMART authorization service. | `launch.html` builds the SMART Health IT R4 simulator URL and passes it as `iss`. |
-| Client ID (`clientId`) | The public identifier for the application. It tells the SMART server which app is requesting access. It is not a password or client secret. | The configured value is `my_web_app`. |
-| Scopes (`scope`) | The permissions the app asks the patient to grant. | The app requests `openid`, `fhirUser`, `launch/patient`, and patient-level read access for Patient, Observation, AllergyIntolerance, Condition, MedicationRequest, and Immunization. |
-| Redirect URI (`redirectUri`) | The page the SMART server sends the browser back to after authorization. | The app sets this to `index.html`, which resolves to the deployed app's patient-record page. |
-| `FHIR.oauth2.authorize()` | Starts authorization and sends the browser to the SMART authorization server. | This runs in `launch.html` with the client ID, scopes, issuer, and redirect URI. |
-| `FHIR.oauth2.ready()` | Restores the authorized SMART client after the browser returns to the app. | This runs in `index.html`. The app then reads the signed-in Patient resource and requests that patient's Observation resources. |
+| `Patient` | `id`, `name`, `gender`, `birthDate` | Identifies the authorized patient and displays demographics. |
+| `Observation` | LOINC-coded measurements, effective date, value, and units | Supplies the patient's vital signs and laboratory history. |
 
-### What happens during sign-in
+The app reads the Patient resource using `client.patient.read()` after SMART authorization. It then searches Observation resources using the authorized patient's ID and each requested LOINC code. The searches are patient-scoped and sorted by date. The app follows FHIR search Bundle links with relation `next` so it can collect additional result pages. It checks for repeated page links to avoid an endless pagination loop.
 
-1. The patient opens the sign-in page and selects **Browse patients**.
-2. The patient browser opens in a separate window and allows the user to search for and select a sandbox patient.
-3. After the selection is submitted, `launch.html` receives the selected patient ID and builds the SMART sandbox issuer URL for that patient.
-4. `launch.html` calls `FHIR.oauth2.authorize()` with the issuer, client ID, scopes, and redirect URI.
-5. The SMART sandbox completes authorization and redirects the browser to `index.html`.
-6. `index.html` calls `FHIR.oauth2.ready()` to restore the authorized client.
-7. The app reads the Patient resource and uses that patient's ID to search for the supported Observation codes.
-8. The app displays the selected patient's demographics and available results in its two tables.
+The requested Observation codes are:
+- Height: LOINC `8302-2`
+- Weight: LOINC `29463-7`
+- Blood pressure panel: LOINC `85354-9`
+- Systolic blood pressure: LOINC `8480-6`
+- Diastolic blood pressure: LOINC `8462-4`
+- HDL cholesterol: LOINC `2085-9`
+- LDL cholesterol: LOINC `13457-7`
 
-### Understanding the requested scopes
+The interface places dates in columns and measurements in rows. Values are shown with their units. Height and weight are formatted as whole numbers. A dash represents a value that is not available for a displayed date; it does not mean the patient has a normal result or that the information does not exist elsewhere.
 
-The current scope request includes read permissions for Patient, Observation, AllergyIntolerance, Condition, MedicationRequest, and Immunization, in addition to the SMART/OIDC launch scopes. The current interface displays Patient demographics and selected Observation data only. A requested permission is not proof that the app currently retrieves or displays that resource type.
+The authorization request also includes read scopes for AllergyIntolerance, Condition, MedicationRequest, and Immunization. The current patient-record interface does not retrieve or display those resource types. A requested scope should not be mistaken for a feature that is already implemented.
 
-## QR-code access and privacy
+## Requirement 3: SMART workflow and settings
 
-The QR code is intended to carry a SMART Health Link that includes the decryption key in the URL fragment. The IPS should remain encrypted at rest and should be decrypted only in the recipient's browser after opening the QR link. Do not publish a decrypted IPS JSON file in this public repository.
+The app uses the `fhirclient` JavaScript library (version 3.0.1) and the SMART standalone patient launch. The authorization-code and access-token flow is handled by the SMART library and the sandbox.
 
-The GitHub Pages viewer uses a Cloudflare Worker and an R2 bucket. The Worker verifies the signed-in SMART session before returning the QR link, stores and serves the encrypted SHL files from R2, and never receives the decryption key. The complete SHL URL (including its decryption key) is stored only as the Worker secret `SHL_VIEWER_URL`; it is not published in this repository. The Worker validates the SMART bearer token by reading the selected Patient resource from the authorized FHIR server and checking the expected Addie patient identity. The QR recipient does not need to sign in. The recipient's browser reads the decryption key from the QR link fragment and decrypts the JWE locally. Anyone who obtains the QR code or complete link can access this demonstration summary.
+| Setting or function | Current app configuration and explanation |
+| --- | --- |
+| Launch type | Standalone patient launch. The user selects a patient through the SMART Health IT patient browser; this is not an EHR launch. |
+| FHIR server base URL (`iss`) | `launch.html` builds the SMART Health IT R4 simulator URL using the selected patient ID. The issuer is passed to the SMART client as `iss`. The SMART client discovers the server's authorization endpoints through its SMART configuration/capability metadata. |
+| Client ID | `my_web_app`. This is the public identifier for the app, not a client secret and not an access token. |
+| Scopes | `launch/patient`, `openid`, `fhirUser`, `patient/Patient.read`, `patient/Observation.read`, `patient/AllergyIntolerance.read`, `patient/Condition.read`, `patient/MedicationRequest.read`, and `patient/Immunization.read`. These request patient context, identity information, and patient-level read access. The server may grant fewer scopes than requested. The app currently displays Patient and Observation data only. |
+| Redirect URI | `https://hardincassie8.github.io/FHIR1988/index.html`. This is where the browser returns after authorization. It must match the app's configured redirect address. |
+| Starting authorization | `FHIR.oauth2.authorize({...})` in `launch.html` sends the browser to the SMART authorization service with the client ID, scopes, issuer, and redirect URI. |
+| Completing authorization | `FHIR.oauth2.ready()` in `index.html` restores the authorized client after the browser returns. The library handles the authorization response and token exchange, then provides the client used for authorized FHIR requests. |
 
-Only use synthetic demonstration information in this public repository. Do not publish real patient information.
+The sequence is: patient selection, SMART authorization request, authorization-server sign-in/approval, redirect to `index.html`, authorized-client restoration and token handling, Patient read, then patient-scoped Observation searches. The app does not place an access token in the source code.
 
-## Security and privacy
+## Requirement 4: Accurate and understandable information
 
-This repository is public, so credentials and private patient information must never be committed to it.
+The app uses plain labels, displays measurement units, groups results by date, and adjusts its tables for smaller screens. Missing demographic fields are shown as **Not recorded**. If no matching observations are returned, the page displays an empty-state message. If an Observation request fails, the app displays an error while keeping the available patient information visible.
 
-- **No passwords or access tokens in the repository:** The app does not include a patient's password, SMART access token, or other login credentials in its source files. The patient signs in through the SMART Health IT authorization service. The app uses the authorized SMART client to make permitted FHIR requests; it does not ask the patient to put a password or token into the repository.
-- **SMART access tokens:** After authorization, the `fhirclient` library manages the authorized session and supplies the access token when the app makes requests to the FHIR server. The token is used for those authorized requests; it must not be copied into source code, README examples, screenshots, or commits.
-- **GitHub Actions secrets:** The optional `FHIR_BEARER_TOKEN` used by the observation-seeding workflow, `IPS_BUNDLE_JSON`, `CLOUDFLARE_API_TOKEN`, and `CLOUDFLARE_ACCOUNT_ID` are read from GitHub Actions repository secrets. They are passed to workflows as environment variables and are not written into source files. Never put secret values directly in a workflow file or commit them to the repository. The workflow creates a temporary random upload token, stores it as a Worker secret for the upload, and removes it after the run.
-- **Use demonstration data only:** Do not enter, upload, seed, or share real patient information in this public project. The Addie Tremblay record and its observations are synthetic demonstration data.
-- **Not a production medical record system:** This app is an educational demonstration. It has no custom backend, production identity management, or production security controls, and it is not designed or approved for storing, sharing, or making clinical decisions from real patient information.
+The app only shows the supported Patient fields and selected Observation types described above. It is not a complete medical record. It does not currently display allergies, conditions, medications, immunizations, procedures, or a complete clinical history. Missing information must not be interpreted as proof that the patient has no such history.
 
-## Synthetic sample observations
+## Requirement 5: Responsible development
 
-This repository includes a manually triggered GitHub Actions workflow for loading example observations for the synthetic Addie Tremblay patient in the configured SMART Health IT sandbox.
+**Synthetic data:** This public demonstration uses synthetic sandbox data, including the Addie Tremblay demonstration patient and the example observations listed below. It does not use real patient records.
 
-The script is designed to create or update these sample results for three dates:
+**Secret protection:** The repository is public. Passwords, SMART access tokens, the full SMART Health Link, its decryption key, and Cloudflare credentials must not be committed. SMART access tokens are obtained during authorization and used by the authorized client for FHIR requests. GitHub Actions credentials are stored as repository secrets, and the Worker stores the generated viewer URL as a Worker secret. Do not include secret values in source code, screenshots, the recording, or submitted documents.
+
+The SMART Health Link workflow uses these GitHub Actions repository secrets:
+- `IPS_BUNDLE_JSON`: the FHIR document Bundle used to create the patient summary.
+- `CLOUDFLARE_API_TOKEN`: a Cloudflare API token used by the workflow to update the Worker secret.
+- `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account identifier.
+- `SHL_UPLOAD_TOKEN`: a random upload credential used by the workflow and Worker for protected uploads.
+
+The Worker also uses the `SHL_BUCKET` R2 bucket binding, the `SHL_UPLOAD_TOKEN` secret for upload authorization, and the `SHL_VIEWER_URL` secret for the complete viewer link. The full viewer URL and decryption key are not stored in the public repository.
+
+**Limitations:** This is an educational demonstration, not a production medical-record service. It depends on the SMART Health IT sandbox, GitHub Pages, Cloudflare Workers, and Cloudflare R2. It has no production identity proofing, clinical workflow, or production-grade patient support. The patient summary contains only the data included in the prepared IPS Bundle. Anyone who receives the QR code or complete SMART Health Link can open the shared demonstration summary.
+
+## Requirement 6: Patient-facing Kill the Clipboard feature
+
+**Applicable: Yes.** The app is patient-facing and includes an IPS patient summary shared through a SMART Health Link and QR code.
+
+The signed-in Addie demonstration patient can display a QR code that opens an encrypted FHIR IPS document in the browser-based viewer. A recipient can scan the code with a phone camera and open the summary without signing in or installing a separate app. The viewer retrieves the SHL manifest and encrypted content from the Cloudflare Worker/R2 service, then decrypts the content locally in the recipient's browser. The decryption key is carried in the link fragment and is not sent to the Worker.
+
+The app verifies the signed-in SMART session before showing the share link. The Worker uses the SMART bearer token to read the selected Patient resource from the FHIR server and checks that it matches the configured Addie patient. The recipient does not need a SMART account because the QR code contains the share link.
+
+The QR workflow shares the prepared IPS Bundle, including the patient demographics and the available height, weight, HDL, and LDL observations. It can reduce repeated manual entry by allowing a recipient to view or download structured FHIR information rather than asking the patient to re-enter those same details.
+
+**Current sharing behavior and limitation:** the generated demonstration link has no passcode and no expiration. Anyone who obtains the QR code or complete link can access the summary. Treat the QR code as a bearer credential and share it only with the intended recipient. This is not a production sharing service.
+
+### Generate or refresh the SMART Health Link
+
+The workflow is manual-only. Run it when a new link is needed or when the source IPS Bundle has been intentionally updated.
+
+1. Open the repository's [Actions tab](https://github.com/hardincassie8/FHIR1988/actions).
+2. Select **Create Addie SMART Health Link**.
+3. Select **Run workflow**.
+4. Wait for the run to complete successfully. The workflow prepares the IPS Bundle, validates it against FHIR R4 and HL7 IPS 2.0.1, encrypts it, uploads the encrypted files to R2 through the Worker, retrieves the manifest and encrypted content, decrypts them for verification, and saves the complete viewer URL as the Worker secret `SHL_VIEWER_URL`.
+5. Open the [patient sign-in page](https://hardincassie8.github.io/FHIR1988/launch.html), select **Browse patients**, and choose Addie Tremblay (DOB March 30, 1992).
+6. After the patient record loads, confirm that **Share patient summary** displays the QR code and **Open encrypted IPS viewer** link.
+7. Scan the QR code with a phone camera. Confirm that the viewer opens and displays the patient summary. The recipient should not need to sign in or install an app.
+
+The workflow is manual-only. A successful workflow run verifies retrieval and decryption of the SHL content; the final live QR scan should also be demonstrated in the recording.
+
+### Sharing service setup reference
+
+The sharing service consists of the `cloudflare-worker.js` Worker and an R2 bucket binding named `SHL_BUCKET`. The deployed Worker URL is configured in `index.html` and in the workflow. The Worker must be deployed with the code in this repository and have the required R2 binding and secrets configured. Do not replace the Worker URL or change its secrets during a credential recording. If the sharing service is changed, update and redeploy the Worker and then rerun the SHL workflow.
+
+## Synthetic observation example data
+
+The manually triggered **Reload synthetic Addie Tremblay observations** workflow creates or updates and verifies these example measurements in the configured SMART Health IT sandbox:
 
 | Date | Height | Weight | HDL | LDL |
 | --- | ---: | ---: | ---: | ---: |
@@ -111,120 +142,49 @@ The script is designed to create or update these sample results for three dates:
 | June 1, 2026 | 165 cm | 70 kg | 38 mg/dL | 138 mg/dL |
 | December 1, 2026 | 165 cm | 68 kg | 40 mg/dL | 130 mg/dL |
 
-These are synthetic demonstration values, not real patient measurements. The script checks for existing observations by patient, code, and date to avoid creating duplicates on repeated runs, and verifies the saved values and units.
-
-To run the workflow:
-
-1. Open the repository's [Actions tab](https://github.com/hardincassie8/FHIR1988/actions).
-2. Select **Reload synthetic Addie Tremblay observations**.
-3. Choose **Run workflow**.
-4. Open the run and confirm the seeding and verification steps succeed.
-5. Return to the app's [patient sign-in page](https://hardincassie8.github.io/FHIR1988/launch.html), select **Browse patients**, and choose the same Addie Tremblay record used by the workflow.
-
-The workflow is manual-only. The observations are not added merely by opening the app or publishing the website. The script resolves Addie Tremblay in its configured FHIR simulator endpoint, then creates or updates and verifies the twelve observations for that Patient ID. To see those values in the app, select the matching Addie Tremblay patient record in the patient browser. Selecting a different Addie record or another patient will show that patient's data instead. The seeding workflow was not changed as part of the patient-picker update because its patient lookup and observation verification are already scoped to Addie's resolved Patient ID.
-
-## Patient summary and SMART Health Link
-
-When the signed-in patient matches Addie Tremblay (date of birth March 30, 1992), the patient record page displays a **Share patient summary** section. It includes a QR code and a direct link that open the encrypted IPS in this repository's browser-based SMART Health Link viewer. The IPS document is not published as a public file. It is available to recipients through the encrypted QR link.
-
-The SMART Health Link is created from the existing `IPS_BUNDLE_JSON` GitHub Actions secret. The IPS source is not stored as a public website file. The FHIRfly SHL SDK encrypts the Bundle, while a custom storage adapter uploads the encrypted JWE, manifest, and metadata to the Cloudflare R2 bucket through the Worker. The generated viewer URL is stored as the Worker secret `SHL_VIEWER_URL`; it is not published to GitHub Pages. The QR code encodes an HTTPS deep link to `shl-viewer.html` on this GitHub Pages site. That page retrieves the manifest and encrypted JWE from the Worker/R2 service and decrypts the file locally in the recipient's browser using the key in the URL fragment. The decryption key is not sent to the GitHub Pages server or Worker. A recipient can scan the QR code with a phone camera and view the IPS without signing in or installing a separate app. The link uses manifest mode (SHL flag `L`), without a passcode and with no expiration for this demonstration.
-
-### One-time Cloudflare Worker setup
-
-1. Create a free account at [Cloudflare](https://dash.cloudflare.com/sign-up).
-2. In **Workers & Pages**, create and deploy a Worker named exactly `fhir1988-shl-proxy`.
-3. Open **Edit code**, replace the starter code with [`cloudflare-worker.js`](./cloudflare-worker.js), and deploy.
-4. Copy the Worker URL. In both `index.html` and `shl-viewer.html`, replace `PASTE_YOUR_CLOUDFLARE_WORKER_URL_HERE` with that exact URL (without a trailing slash), then commit the changes.
-5. In **Settings → Bindings**, add an R2 bucket binding with variable name `SHL_BUCKET` and select `fhir1988-shl-storage`.
-6. Save the binding. The Worker code in this repository must then be copied into the Cloudflare editor and deployed whenever `cloudflare-worker.js` changes.
-
-The Worker accepts patient-app requests from this GitHub Pages origin. Its `/link` endpoint checks the SMART bearer token against the selected FHIR Patient resource and returns the secret link only for Addie Tremblay (DOB 1992-03-30). Its `/admin/store` and `/admin/delete` endpoints require a temporary upload secret generated by the workflow. Its public `/shl/` endpoints serve the encrypted manifest and JWE from R2. The Worker never receives the SHL decryption key.
-
-### GitHub Actions secrets
-
-In **Settings → Secrets and variables → Actions**, confirm these repository secrets exist:
-
-- `IPS_BUNDLE_JSON`: the complete synthetic Addie FHIR document Bundle.
-- `CLOUDFLARE_API_TOKEN`: a Cloudflare API token with permission to update Worker secrets.
-- `CLOUDFLARE_ACCOUNT_ID`: your Cloudflare account ID.
-
-The workflow no longer uses `FHIRFLY_API_KEY` or FHIRfly-hosted storage. The R2 bucket is accessed through the Worker binding, so no R2 access key is needed.
-
-### Generate or refresh the QR code
-
-1. Open the repository's [Actions tab](https://github.com/hardincassie8/FHIR1988/actions).
-2. Select **Create Addie SMART Health Link**.
-3. Choose **Run workflow**.
-4. Wait for the workflow to finish successfully. It reads the private `IPS_BUNDLE_JSON` secret, checks that it is the expected Addie Tremblay document, encrypts it, uploads the encrypted files to R2 through the Worker, retrieves the manifest and JWE, decrypts the JWE for verification, and confirms it is a FHIR document Bundle. It then stores the complete viewer link as the `SHL_VIEWER_URL` Worker secret. The link is never committed to the public repository. Sign in to the app and select the matching Addie Tremblay record. The app verifies the authorized SMART session with the Worker, then shows the encrypted QR code and an **Open encrypted IPS viewer** link.
-
-The workflow is manual-only. Run it again if you intentionally need to create a replacement link. Each successful run creates a new SHL; older encrypted objects may remain in R2 until they are manually removed.
-
-### Sharing and privacy
-
-The complete viewer URL and QR code contain the decryption key. The complete URL is stored in the Cloudflare Worker secret `SHL_VIEWER_URL`; it is not stored in a public GitHub file. The signed-in app requests it only after the Worker verifies the SMART bearer token and Addie patient identity. Anyone who obtains the QR code or complete viewer URL can open and decrypt this demonstration IPS. The R2 bucket stores only the encrypted content, not the decryption key. Do not publish decrypted IPS JSON or real patient information. Only use this public sharing setup with the project's synthetic demonstration data.
-
-The custom viewer reads the SMART Health Link payload from the URL fragment and performs AES-256-GCM decryption locally in the browser. The decryption key is never sent to the Cloudflare Worker or GitHub Pages.
-
-Other versions of the summary:
-
+To run it, open **Actions**, choose **Reload synthetic Addie Tremblay observations**, and select **Run workflow**. The workflow resolves Addie by name and date of birth, then creates or updates the twelve observations for that Patient ID and verifies the values and units. It is manual-only; opening the app does not seed data.
 
 ## Repository files
 
-| File or folder | Purpose |
+| File | Purpose |
 | --- | --- |
-| `index.html` | Main patient record page. Completes the SMART authorization callback, reads the patient, retrieves observations, renders the result tables, and shows the Addie SMART Health Link QR code. |
-| `launch.html` | Starts the SMART standalone patient sign-in and authorization flow. |
-
-| `scripts/store-shl-cloudflare.mjs` | Sends the generated SHL URL directly to Cloudflare as a Worker secret without logging or committing the URL. |
-| `scripts/create-addie-shl.mjs` | Reads the private IPS Bundle secret, creates an encrypted SMART Health Link, stores its encrypted files in R2 through the Worker, and verifies retrieval and decryption. |
-| `.github/workflows/create-addie-smart-health-link.yml` | Manual workflow that creates the Addie SMART Health Link and stores it as a Cloudflare Worker secret. |
-| `health.html` | Simple static-hosting check to confirm that GitHub Pages is serving the repository. |
-| `scripts/seed-addie-observations.sh` | Creates or updates the synthetic height, weight, HDL, and LDL observations and verifies the results. |
-| `.github/workflows/seed-addie-observations.yml` | Manually triggered GitHub Actions workflow that runs the synthetic observation seeding script. |
-| `.nojekyll` | Tells GitHub Pages to serve the repository files without Jekyll processing. |
-| `README.md` | Project overview, app behavior, setup, and usage instructions. |
+| `launch.html` | Patient selection and SMART authorization start. |
+| `index.html` | SMART callback, patient demographics, Observation retrieval, result tables, and Addie QR display. |
+| `shl-viewer.html` | Recipient-facing viewer that retrieves and decrypts the SMART Health Link in the browser. |
+| `cloudflare-worker.js` | Verifies the signed-in patient and serves encrypted SHL objects from R2. |
+| `scripts/prepare-ips-bundle.mjs` | Normalizes IPS Bundle references and prepares a temporary validation file. |
+| `scripts/create-addie-shl.mjs` | Creates, uploads, retrieves, and verifies the encrypted SMART Health Link. |
+| `.github/workflows/create-addie-smart-health-link.yml` | Manual workflow for creating or refreshing the SHL. |
+| `scripts/seed-addie-observations.sh` | Creates or updates and verifies the example FHIR Observations. |
+| `.github/workflows/seed-addie-observations.yml` | Manual workflow for loading the example observations. |
+| `README.md` | Project and reviewer instructions. |
+| `CREDENTIAL-DEMO-SCRIPT.md` | Suggested narration and on-screen sequence for the credential recording. |
 
 ## Technology and architecture
 
-- **Frontend:** HTML, CSS, and vanilla JavaScript.
-- **UI design:** Consistent typography, soft blue and green colors, accessible contrast, and responsive layouts for desktop and mobile devices.
-- **FHIR integration:** SMART on FHIR using the `fhirclient` JavaScript library.
-- **FHIR version:** R4.
-- **Hosting:** GitHub Pages.
-- **Automation:** GitHub Actions for the optional synthetic observation seeding workflow.
-- **Sharing service:** A Cloudflare Worker and R2 bucket store and serve the encrypted SMART Health Link files. The patient-facing app remains a static GitHub Pages site.
+- HTML, CSS, and vanilla JavaScript; no frontend framework or build step.
+- SMART on FHIR using `fhirclient` 3.0.1.
+- FHIR R4 resources from the SMART Health IT sandbox.
+- GitHub Pages for the patient-facing application and viewer.
+- GitHub Actions for the manual observation seeding and SHL creation workflows.
+- Cloudflare Worker and R2 for protected upload and encrypted SHL storage.
+- Browser-side QR generation and AES-GCM decryption.
 
-## Run the app locally
+## Limitations and safe use
 
-Because this is a static application, there is no package installation or build step. You can preview the files with a local static web server, but the SMART redirect URI and OAuth configuration must match the URL where the app is hosted. The published GitHub Pages URL is already used by this project.
+- This is an educational demonstration, not a clinical application.
+- Only the Patient and selected Observation information described above is displayed.
+- Sandbox availability and data may change.
+- The QR link has no passcode or expiry, so anyone with the complete link can access the shared summary.
+- Use synthetic data only. Never add real patient information, passwords, access tokens, or secrets to this public repository.
+- The GitHub Pages site and QR viewer are publicly reachable; access to the shared IPS is controlled by possession of the SMART Health Link, not by recipient sign-in.
 
-## Publish with GitHub Pages
+## Useful links
 
-1. Keep the application files at the root of the repository and push changes to the `main` branch.
-2. In GitHub, open **Settings → Pages**.
-3. Under **Build and deployment**, choose **Deploy from a branch**.
-4. Select the `main` branch and the `/(root)` folder, then save.
-5. Wait for GitHub Pages to finish deploying.
-6. Open the [live app](https://hardincassie8.github.io/FHIR1988/) or the [sign-in page](https://hardincassie8.github.io/FHIR1988/launch.html).
-
-### Useful links
-
-| Resource | Link |
-| --- | --- |
-| Live patient app | https://hardincassie8.github.io/FHIR1988/ |
-| Patient sign-in | https://hardincassie8.github.io/FHIR1988/launch.html |
-| Static health check | https://hardincassie8.github.io/FHIR1988/health.html |
-| GitHub repository | https://github.com/hardincassie8/FHIR1988 |
-| GitHub Actions | https://github.com/hardincassie8/FHIR1988/actions |
-| SMART Health IT sandbox | https://launch.smarthealthit.org/ |
-| SMART App Launch specification | https://hl7.org/fhir/smart-app-launch/app-launch.html |
-| FHIR R4 specification | https://hl7.org/fhir/R4/ |
-
-## Important limitations
-
-- This project is a learning and demonstration application. It is not intended for clinical use.
-- The app depends on the SMART Health IT sandbox and its availability, test data, and authorization behavior.
-- The app displays only the patient information and observation types described above; it is not a complete medical record viewer.
-- The patient-record interface is a static client-side application. A separate Cloudflare Worker supports secure sharing, with encrypted SHL objects stored in R2.
-- Synthetic sample values are for demonstration only and should not be interpreted as actual health information.
-- Do not use real patient information or credentials in this public demonstration repository.
+- [Live app](https://hardincassie8.github.io/FHIR1988/)
+- [Patient sign-in page](https://hardincassie8.github.io/FHIR1988/launch.html)
+- [GitHub repository](https://github.com/hardincassie8/FHIR1988)
+- [GitHub Actions](https://github.com/hardincassie8/FHIR1988/actions)
+- [SMART Health IT sandbox](https://launch.smarthealthit.org/)
+- [SMART App Launch specification](https://hl7.org/fhir/smart-app-launch/app-launch.html)
+- [FHIR R4 specification](https://hl7.org/fhir/R4/)
