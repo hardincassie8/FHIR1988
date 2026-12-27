@@ -53,7 +53,7 @@ The code also follows the next links in FHIR search Bundles. This lets it retrie
 
 The client ID is my_web_app. This is the public identifier for the application. It is not a client secret and it is not an access token.
 
-The requested scopes include launch/patient, openid, and fhirUser, plus patient-level read access for Patient, Observation, AllergyIntolerance, Condition, MedicationRequest, and Immunization. The launch scope provides patient context, the OpenID scopes support identity information, and the resource scopes request permission to read those types of patient data. The server may grant fewer scopes than the app requests. Although several resource scopes are requested, the current interface displays Patient and Observation information only.
+The requested scopes include launch/patient, openid, and fhirUser, plus patient-level read access for Patient, Observation, AllergyIntolerance, Condition, MedicationRequest, and Immunization. Launch/patient requests the patient context. Openid requests OpenID Connect authentication, and fhirUser requests the FHIR identity of the authenticated user. Patient.read requests access to the Patient resource, and Observation.read requests access to measurements and other observations. AllergyIntolerance.read, Condition.read, MedicationRequest.read, and Immunization.read request access to allergy, condition, medication-request, and immunization records. The server may grant fewer scopes than the app requests. Although several resource scopes are requested, the current interface displays Patient and Observation information only.
 
 The redirect URI is the GitHub Pages index.html page. After authorization, the SMART service sends the browser back to that address. The redirect must match the app configuration.
 
