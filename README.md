@@ -62,7 +62,7 @@ The requested Observation codes are:
 
 The interface places dates in columns and measurements in rows. Values are shown with their units. Height and weight are formatted as whole numbers. A dash represents a value that is not available for a displayed date; it does not mean the patient has a normal result or that the information does not exist elsewhere.
 
-The authorization request also includes read scopes for AllergyIntolerance, Condition, MedicationRequest, and Immunization. The current patient-record interface does not retrieve or display those resource types. A requested scope should not be mistaken for a feature that is already implemented.
+Here is what each requested scope is for:\n- `launch/patient`: asks for the patient context for this standalone launch.\n- `openid`: requests OpenID Connect authentication and an identity result.\n- `fhirUser`: requests the FHIR identity of the authenticated user.\n- `patient/Patient.read`: requests permission to read the patient resource.\n- `patient/Observation.read`: requests permission to read the patient's observations.\n- `patient/AllergyIntolerance.read`: requests permission to read allergy-intolerance records.\n- `patient/Condition.read`: requests permission to read condition/problem records.\n- `patient/MedicationRequest.read`: requests permission to read medication requests.\n- `patient/Immunization.read`: requests permission to read immunization records.\n\nThe current patient-record interface retrieves and displays Patient and Observation resources only. The other resource scopes are requested but those resource types are not currently retrieved or displayed. A requested scope should not be mistaken for a feature that is already implemented.
 
 ## Requirement 3: SMART workflow and settings
 
